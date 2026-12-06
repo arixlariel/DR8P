@@ -8,6 +8,11 @@ import {
 } from '../core/customization';
 import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
 import { isTouchDevice, type InputManager } from '../input/InputManager';
+import {
+  CharacterPreview,
+  generateOptionThumbnails,
+  type CustomizationThumbnails,
+} from '../render/CharacterPreview';
 
 export interface UICallbacks {
   onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean, startMapNumber: number) => void;
@@ -59,14 +64,15 @@ export class UIManager {
   private readonly endDistance = document.getElementById('end-distance')!;
   private readonly endAlive = document.getElementById('end-alive')!;
   private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
-  private readonly btnToggleCustomize = document.getElementById('btn-toggle-customize')!;
-  private readonly customizePreviewDot = document.getElementById('customize-preview-dot')!;
-  private readonly customizePanel = document.getElementById('customize-panel')!;
+  private readonly customizePreviewHost = document.getElementById('customize-preview-host')!;
   private readonly customColorsEl = document.getElementById('custom-colors')!;
   private readonly customHatsEl = document.getElementById('custom-hats')!;
   private readonly customVisorsEl = document.getElementById('custom-visors')!;
   private readonly customFlamesEl = document.getElementById('custom-flames')!;
   private readonly btnContinueEndless = document.getElementById('btn-continue-endless')!;
+
+  private readonly charPreview: CharacterPreview;
+  private readonly customThumbs: CustomizationThumbnails;
   private readonly btnPlayAgain = document.getElementById('btn-play-again')!;
   private readonly btnEndMenu = document.getElementById('btn-end-menu')!;
 
@@ -91,11 +97,19 @@ export class UIManager {
       document.documentElement.classList.add('is-touch');
       this.btnPlayAgain.textContent = '¡Otra Vez!';
     }
+    this.charPreview = new CharacterPreview(this.customizePreviewHost, this.customization);
+    this.customThumbs = generateOptionThumbnails();
     this.bindEvents();
     this.renderLocalKeyTest();
     this.renderCustomizePanel();
     this.renderEmoteBar();
     this.syncAudioUI(initialVolume01, initialMuted);
+  }
+
+  public updatePreview(elapsed: number): void {
+    if (!this.menuScreen.classList.contains('hidden')) {
+      this.charPreview.update(elapsed);
+    }
   }
 
   private bindEvents(): void {
@@ -107,10 +121,6 @@ export class UIManager {
     this.btnDebugRound.addEventListener('click', () => {
       this.debugStartMap = this.debugStartMap <= 0 ? 8 : this.debugStartMap - 1;
       this.btnDebugRound.textContent = `Debug Ronda: ${this.debugStartMap}`;
-    });
-
-    this.btnToggleCustomize.addEventListener('click', () => {
-      this.customizePanel.classList.toggle('hidden');
     });
 
     document.getElementById('btn-mode-local')!.addEventListener('click', () => {
@@ -210,7 +220,7 @@ export class UIManager {
   }
 
   private renderCustomizePanel(): void {
-    this.customizePreviewDot.style.background = this.customization.cssColor;
+    this.charPreview.setCustomization(this.customization);
 
     this.customColorsEl.innerHTML = '';
     for (const c of CUSTOM_COLORS) {
@@ -233,9 +243,10 @@ export class UIManager {
       this.customColorsEl.appendChild(btn);
     }
 
-    const renderOptionPills = <T extends string>(
+    const renderThumbOptions = <T extends string>(
       container: HTMLElement,
       items: Array<{ id: T; label: string }>,
+      thumbs: Record<T, string>,
       activeId: T,
       onSelect: (id: T) => void
     ) => {
@@ -243,8 +254,8 @@ export class UIManager {
       for (const item of items) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `custom-pill ${activeId === item.id ? 'active' : ''}`;
-        btn.textContent = item.label;
+        btn.className = `custom-thumb-btn ${activeId === item.id ? 'active' : ''}`;
+        btn.innerHTML = `<img class="custom-thumb-img" src="${thumbs[item.id]}" alt="${item.label}" /><span>${item.label}</span>`;
         btn.addEventListener('click', () => {
           onSelect(item.id);
           this.callbacks.onChangeCustomization(this.customization);
@@ -254,15 +265,33 @@ export class UIManager {
       }
     };
 
-    renderOptionPills(this.customHatsEl, CUSTOM_HATS, this.customization.hat, (hat) => {
-      this.customization = { ...this.customization, hat };
-    });
-    renderOptionPills(this.customVisorsEl, CUSTOM_VISORS, this.customization.visor, (visor) => {
-      this.customization = { ...this.customization, visor };
-    });
-    renderOptionPills(this.customFlamesEl, CUSTOM_FLAMES, this.customization.flame, (flame) => {
-      this.customization = { ...this.customization, flame };
-    });
+    renderThumbOptions(
+      this.customHatsEl,
+      CUSTOM_HATS,
+      this.customThumbs.hats,
+      this.customization.hat,
+      (hat) => {
+        this.customization = { ...this.customization, hat };
+      }
+    );
+    renderThumbOptions(
+      this.customVisorsEl,
+      CUSTOM_VISORS,
+      this.customThumbs.visors,
+      this.customization.visor,
+      (visor) => {
+        this.customization = { ...this.customization, visor };
+      }
+    );
+    renderThumbOptions(
+      this.customFlamesEl,
+      CUSTOM_FLAMES,
+      this.customThumbs.flames,
+      this.customization.flame,
+      (flame) => {
+        this.customization = { ...this.customization, flame };
+      }
+    );
   }
 
   private renderLocalKeyTest(): void {

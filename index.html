@@ -130,7 +130,8 @@
           </div>
         </div>
 
-        <div class="menu-card">
+        <div class="menu-layout">
+          <div class="menu-card">
           <h1 class="game-title">DR8P</h1>
 
           <div class="records-row">
@@ -272,35 +273,34 @@
             </button>
           </section>
 
-          <button id="btn-toggle-customize" type="button" class="customize-toggle-btn">
-            <span id="customize-preview-dot" class="customize-preview-dot"></span>
-            <span>Personalizar Personaje</span>
-          </button>
+          <div class="debug-round-bar">
+            <button id="btn-debug-round" type="button" class="debug-round-btn" title="Herramienta de debugging: elegir ronda inicial">
+              Debug Ronda: 8
+            </button>
+          </div>
+          </div>
 
-          <section id="customize-panel" class="customize-panel hidden" aria-label="Personalizar personaje">
+          <aside id="customize-panel" class="customize-side-card" aria-label="Personalizar personaje">
+            <h2 class="customize-side-title">Tu Personaje</h2>
+            <div id="customize-preview-host" class="customize-preview-host" title="Arrastra para girar"></div>
+
             <div class="custom-row">
               <span class="custom-label">Color</span>
               <div id="custom-colors" class="custom-pills"></div>
             </div>
             <div class="custom-row">
               <span class="custom-label">Sombrero</span>
-              <div id="custom-hats" class="custom-pills"></div>
+              <div id="custom-hats" class="custom-thumb-grid"></div>
             </div>
             <div class="custom-row">
               <span class="custom-label">Visor</span>
-              <div id="custom-visors" class="custom-pills"></div>
+              <div id="custom-visors" class="custom-thumb-grid"></div>
             </div>
             <div class="custom-row">
               <span class="custom-label">Llama</span>
-              <div id="custom-flames" class="custom-pills"></div>
+              <div id="custom-flames" class="custom-thumb-grid"></div>
             </div>
-          </section>
-
-          <div class="debug-round-bar">
-            <button id="btn-debug-round" type="button" class="debug-round-btn" title="Herramienta de debugging: elegir ronda inicial">
-              Debug Ronda: 8
-            </button>
-          </div>
+          </aside>
         </div>
       </main>
 
