@@ -16,6 +16,7 @@ import {
   generateOptionThumbnails,
   type CustomizationThumbnails,
 } from '../render/CharacterPreview';
+import { initMagnetism } from './magnetism';
 
 export interface UICallbacks {
   onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean, startMapNumber: number) => void;
@@ -117,6 +118,7 @@ export class UIManager {
     this.renderCustomizePanel();
     this.renderEmoteBar();
     this.syncAudioUI(initialVolume01, initialMuted);
+    initMagnetism();
   }
 
   public updatePreview(elapsed: number, dt = 1 / 60): void {
@@ -163,7 +165,8 @@ export class UIManager {
     const handleMuteToggle = (e: Event) => {
       e.stopPropagation();
       const muted = this.callbacks.onToggleMute();
-      const vol = Number(this.sliderMenuVolume.value) / 100;
+      const sliderVol = Number(this.sliderMenuVolume.value) / 100;
+      const vol = !muted && sliderVol <= 0.001 ? 0.7 : sliderVol;
       this.syncAudioUI(vol, muted);
     };
 
@@ -245,24 +248,32 @@ export class UIManager {
 
   public syncAudioUI(volume01: number, muted: boolean): void {
     const pct = Math.round(Math.max(0, Math.min(1, volume01)) * 100);
-    const displayPct = muted ? 0 : pct;
-    const icon =
-      muted || pct === 0
-        ? ICON_SPEAKER_MUTE
-        : pct < 45
-          ? ICON_SPEAKER_LOW
-          : ICON_SPEAKER_HIGH;
+    const isEffectivelyMuted = muted || pct === 0;
+    const icon = isEffectivelyMuted
+      ? ICON_SPEAKER_MUTE
+      : pct < 45
+        ? ICON_SPEAKER_LOW
+        : ICON_SPEAKER_HIGH;
+    const muteTooltip = isEffectivelyMuted ? 'Activar audio' : 'Silenciar audio';
 
-    this.btnMenuMute.innerHTML = icon;
-    this.btnHudMute.innerHTML = icon;
-    this.menuVolumePct.textContent = `${displayPct}%`;
+    for (const btn of [this.btnMenuMute, this.btnHudMute]) {
+      btn.innerHTML = icon;
+      btn.title = muteTooltip;
+      btn.setAttribute('aria-label', muteTooltip);
+      btn.setAttribute('aria-pressed', String(isEffectivelyMuted));
+      btn.classList.toggle('is-muted', isEffectivelyMuted);
+      btn.closest('.audio-pill')?.classList.toggle('is-muted', isEffectivelyMuted);
+    }
+
+    // Preserve previous selected volume percentage & slider position while muted
+    this.menuVolumePct.textContent = `${pct}%`;
 
     for (const slider of [this.sliderMenuVolume, this.sliderHudVolume]) {
       slider.value = String(pct);
-      slider.setAttribute('aria-valuetext', muted ? 'Silenciado' : `${pct}%`);
+      slider.setAttribute('aria-valuetext', isEffectivelyMuted ? `${pct}% (silenciado)` : `${pct}%`);
       slider.style.setProperty('--attr-min', slider.min || '0');
       slider.style.setProperty('--attr-max', slider.max || '100');
-      slider.style.setProperty('--control-value', String(muted ? 0 : pct));
+      slider.style.setProperty('--control-value', String(pct));
     }
   }
 
@@ -276,6 +287,7 @@ export class UIManager {
       const isActive = this.customization.color === c.color;
       btn.type = 'button';
       btn.className = `custom-swatch ${isActive ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
+      btn.dataset.magnetic = '3.2';
       btn.style.background = c.swatchCss;
       if (c.fluorescent) {
         btn.style.color = c.cssColor;
@@ -313,6 +325,7 @@ export class UIManager {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `custom-thumb-btn ${activeId === item.id ? 'active' : ''}`;
+        btn.dataset.magnetic = '3.5';
         btn.innerHTML = `<img class="custom-thumb-img" src="${thumbs[item.id]}" alt="${item.label}" /><span>${item.label}</span>`;
         btn.addEventListener('click', () => {
           onSelect(item.id);
@@ -440,6 +453,7 @@ export class UIManager {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'emote-key-btn';
+      btn.dataset.magnetic = '4';
       btn.dataset.emoteIdx = String(idx);
       btn.title = `${em.label}`;
       btn.innerHTML = `<kbd>${em.keyNum}</kbd><span>${em.emoji}</span>`;

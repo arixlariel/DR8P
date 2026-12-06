@@ -11,12 +11,16 @@ export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private volume = 0.7;
+  private lastNonZeroVolume = 0.7;
   private muted = false;
   private pulseTimer = 0;
 
   constructor() {
     const prefs = this.loadPrefs();
     this.volume = prefs.volume;
+    if (this.volume > 0.001) {
+      this.lastNonZeroVolume = this.volume;
+    }
     this.muted = prefs.muted;
   }
 
@@ -30,12 +34,18 @@ export class SoundEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (!this.muted && this.volume <= 0.001) {
+      this.volume = this.lastNonZeroVolume;
+    }
     this.syncGain();
     this.savePrefs();
   }
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    if (!this.muted && this.volume <= 0.001) {
+      this.volume = this.lastNonZeroVolume;
+    }
     this.syncGain();
     this.savePrefs();
     return this.muted;
@@ -44,6 +54,9 @@ export class SoundEngine {
   public setVolume(vol: number): void {
     const clamped = Math.max(0, Math.min(1, vol));
     this.volume = clamped;
+    if (clamped > 0.001) {
+      this.lastNonZeroVolume = clamped;
+    }
     if (clamped > 0 && this.muted) {
       this.muted = false;
     } else if (clamped === 0) {
@@ -73,8 +86,10 @@ export class SoundEngine {
 
   private syncGain(): void {
     if (!this.masterGain || !this.ctx) return;
+    const now = this.ctx.currentTime;
     const effective = this.muted ? 0 : this.volume;
-    this.masterGain.gain.setTargetAtTime(effective, this.ctx.currentTime, 0.015);
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(effective, now, 0.015);
   }
 
   public handleEvents(events: SimEvent[]): void {

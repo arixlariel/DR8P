@@ -228,38 +228,40 @@ body {
 .audio-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px 0 8px;
+  gap: 9px;
+  height: 48px;
+  padding: 0 13px 0 6px;
   border-radius: 999px;
   background: var(--surface-dark);
   border: 1.5px solid rgba(255, 255, 255, 0.26);
   backdrop-filter: blur(12px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .audio-mute-btn {
-  width: 30px;
-  height: 30px;
-  border: 0;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   cursor: pointer;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 0.12s ease, background 0.15s ease;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .audio-mute-btn:hover {
-  transform: scale(1.08);
-  background: rgba(255, 209, 102, 0.28);
+  background: rgba(255, 209, 102, 0.3);
+  border-color: rgba(255, 209, 102, 0.72);
 }
 
 .audio-mute-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
 }
 
 .audio-pct {
@@ -269,6 +271,48 @@ body {
   min-width: 36px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease, opacity 0.18s ease;
+}
+
+/* Clear greyed-out / deactivated appearance when muted (preserving slider position & %) */
+.audio-pill.is-muted {
+  background: rgba(16, 21, 44, 0.62);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.audio-pill.is-muted .audio-mute-btn,
+.audio-mute-btn.is-muted {
+  background: rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.34);
+  color: rgba(203, 213, 225, 0.66);
+  box-shadow: none;
+}
+
+.audio-pill.is-muted .audio-mute-btn:hover,
+.audio-mute-btn.is-muted:hover {
+  background: rgba(148, 163, 184, 0.34);
+  border-color: rgba(226, 232, 240, 0.62);
+  color: #f1f5f9;
+}
+
+.audio-pill.is-muted .audio-pct {
+  color: rgba(148, 163, 184, 0.74);
+}
+
+.audio-pill.is-muted input[type='range'] {
+  --slider-fill-color: rgba(148, 163, 184, 0.52);
+  --slider-track-color: rgba(148, 163, 184, 0.18);
+  --slider-thumb-color: #cbd5e1;
+  opacity: 0.72;
+}
+
+.audio-pill.is-muted input[type='range']::-webkit-slider-thumb {
+  border-color: #64748b;
+}
+
+.audio-pill.is-muted input[type='range']::-moz-range-thumb {
+  border-color: #64748b;
 }
 
 input[type='range'] {
@@ -1634,6 +1678,143 @@ kbd {
     padding: 5px 7px;
   }
   .emote-key-btn kbd {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   PORTFOLIO CRAFT TECHNIQUES:
+   1. Magnetic Tactile Micro-Interactions + Inner Glyph Parallax
+   2. Directional Light Sheen Sweep (.sheen-surface)
+   3. Subtle Cursor Spotlight Glare ([data-glare-card])
+   ========================================================================== */
+[data-magnetic] {
+  --mag-x: 0px;
+  --mag-y: 0px;
+  transition:
+    transform 0.44s cubic-bezier(0.22, 1.4, 0.36, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.24s ease,
+    filter 0.2s ease;
+}
+
+[data-magnetic].is-magnet-active {
+  transition:
+    transform 0.09s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.24s ease,
+    filter 0.2s ease;
+  will-change: transform;
+}
+
+[data-magnetic]:hover:not(:disabled) {
+  transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 2px), 0);
+}
+
+[data-magnetic]:active:not(:disabled) {
+  transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) + 1.5px), 0);
+}
+
+.mode-local-shell.is-open .mode-btn-local[data-magnetic]:hover,
+.mode-local-shell.is-open .mode-btn-local[data-magnetic]:active {
+  transform: none;
+}
+
+.custom-swatch[data-magnetic]:hover {
+  transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 2px), 0) scale(1.1);
+}
+
+.custom-swatch.active[data-magnetic] {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1.15);
+}
+
+.emote-key-btn[data-magnetic]:hover,
+.emote-key-btn[data-magnetic].is-pop {
+  transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 3px), 0) scale(1.08);
+}
+
+[data-magnetic] > svg,
+[data-magnetic] [data-mag-glyph] {
+  transition: transform 0.38s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+[data-magnetic].is-magnet-active > svg,
+[data-magnetic].is-magnet-active [data-mag-glyph] {
+  transition: transform 0.09s linear;
+  transform: translate3d(calc(var(--mag-x, 0px) * 0.32), calc(var(--mag-y, 0px) * 0.32), 0);
+}
+
+/* Directional Light Sheen Sweep */
+.sheen-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.sheen-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 68%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 12%,
+    rgba(255, 255, 255, 0.32) 48%,
+    rgba(255, 255, 255, 0.12) 64%,
+    transparent 88%
+  );
+  transform: translate3d(-175%, 0, 0) skewX(-18deg);
+  transition: transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheen-surface:hover::after {
+  transform: translate3d(210%, 0, 0) skewX(-18deg);
+}
+
+/* Cursor Spotlight Glare on Glass Menu Cards */
+[data-glare-card] {
+  position: relative;
+}
+
+[data-glare-card]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(114, 239, 221, 0.06) 40%,
+    transparent 72%
+  );
+  transition: opacity 0.28s ease;
+}
+
+[data-glare-card].is-glare-active::before {
+  opacity: 1;
+}
+
+[data-glare-card] > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  [data-magnetic],
+  [data-magnetic].is-magnet-active,
+  [data-magnetic] > svg,
+  [data-magnetic] [data-mag-glyph] {
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .sheen-surface::after,
+  [data-glare-card]::before {
     display: none;
   }
 }

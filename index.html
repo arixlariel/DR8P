@@ -52,8 +52,9 @@
               id="btn-hud-mute"
               type="button"
               class="audio-mute-btn"
-              aria-label="Silenciar o activar audio"
-              title="Silenciar / Activar audio"
+              data-magnetic="4.5"
+              aria-label="Silenciar audio"
+              title="Silenciar audio"
             ></button>
             <input
               id="slider-hud-volume"
@@ -70,6 +71,7 @@
             id="btn-back-menu"
             type="button"
             class="icon-btn"
+            data-magnetic="4.5"
             aria-label="Volver al menú"
             title="Volver al menú"
           >
@@ -114,8 +116,9 @@
               id="btn-menu-mute"
               type="button"
               class="audio-mute-btn"
-              aria-label="Silenciar o activar audio"
-              title="Silenciar / Activar audio"
+              data-magnetic="4.5"
+              aria-label="Silenciar audio"
+              title="Silenciar audio"
             ></button>
             <input
               id="slider-menu-volume"
@@ -131,7 +134,7 @@
         </div>
 
         <div class="menu-layout">
-          <div class="menu-card">
+          <div class="menu-card" data-glare-card>
           <h1 class="game-title">DR8P</h1>
 
           <div class="records-row">
@@ -175,8 +178,8 @@
           </div>
 
           <section class="mode-grid" aria-label="Modos de juego">
-            <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-tournament">
-              <span class="stat-icon-badge mode-medallion badge-amber" aria-hidden="true">
+            <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-tournament sheen-surface" data-magnetic="5.5">
+              <span class="stat-icon-badge mode-medallion badge-amber" data-mag-glyph aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path
                     d="M4 17h16l-1.5-9-4.5 4L12 6l-2 6-4.5-4L4 17z"
@@ -192,7 +195,7 @@
                 <strong>Torneo</strong>
                 <small>El último en pie gana!</small>
               </span>
-              <span class="mode-arrow" aria-hidden="true">
+              <span class="mode-arrow" data-mag-glyph aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path
                     d="M9 6l6 6-6 6"
@@ -210,11 +213,12 @@
               <button
                 id="btn-mode-local"
                 type="button"
-                class="mode-btn mode-btn-local"
+                class="mode-btn mode-btn-local sheen-surface"
+                data-magnetic="5.5"
                 aria-expanded="false"
                 aria-controls="local-setup"
               >
-                <span class="stat-icon-badge mode-medallion badge-sky" aria-hidden="true">
+                <span class="stat-icon-badge mode-medallion badge-sky" data-mag-glyph aria-hidden="true">
                   <svg viewBox="0 0 24 24">
                     <path
                       d="M5 15h14a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 15zm5.5 0V9.5m6 5.5v-1.5"
@@ -238,7 +242,7 @@
                   <strong>Multijugador</strong>
                   <small id="local-mode-sub">Competid por la victoria!</small>
                 </span>
-                <span class="mode-arrow" aria-hidden="true">
+                <span class="mode-arrow" data-mag-glyph aria-hidden="true">
                   <svg viewBox="0 0 24 24">
                     <path
                       d="M9 6l6 6-6 6"
@@ -264,6 +268,7 @@
                             id="btn-local-minus"
                             type="button"
                             class="stepper-btn stepper-minus"
+                            data-magnetic="3.5"
                             aria-label="Quitar jugador"
                             disabled
                           >−</button>
@@ -272,6 +277,7 @@
                             id="btn-local-plus"
                             type="button"
                             class="stepper-btn stepper-plus"
+                            data-magnetic="3.5"
                             aria-label="Añadir jugador"
                           >+</button>
                         </div>
@@ -288,7 +294,7 @@
 
                     <div id="local-key-test" class="local-key-test"></div>
 
-                    <button id="btn-start-local" type="button" class="cta-btn local-start-cta">
+                    <button id="btn-start-local" type="button" class="cta-btn local-start-cta sheen-surface" data-magnetic="5">
                       ¡EMPEZAR!
                     </button>
                   </div>
@@ -298,13 +304,13 @@
           </section>
 
           <div class="debug-round-bar">
-            <button id="btn-debug-round" type="button" class="debug-round-btn" title="Herramienta de debugging: elegir ronda inicial">
+            <button id="btn-debug-round" type="button" class="debug-round-btn" data-magnetic="3.5" title="Herramienta de debugging: elegir ronda inicial">
               Debug Ronda: 8
             </button>
           </div>
           </div>
 
-          <aside id="customize-panel" class="customize-side-card" aria-label="Personalizar personaje">
+          <aside id="customize-panel" class="customize-side-card" data-glare-card aria-label="Personalizar personaje">
             <div class="customize-name-row" title="Haz clic para cambiar tu nombre">
               <label for="customize-name-input" class="visually-hidden">Tu nombre</label>
               <input
@@ -365,13 +371,13 @@
           </div>
 
           <div class="end-actions">
-            <button id="btn-continue-endless" type="button" class="cta-btn cta-gold hidden">
+            <button id="btn-continue-endless" type="button" class="cta-btn cta-gold sheen-surface hidden" data-magnetic="5">
               Seguir hasta Ronda 0
             </button>
-            <button id="btn-play-again" type="button" class="cta-btn">
+            <button id="btn-play-again" type="button" class="cta-btn sheen-surface" data-magnetic="5">
               ¡Otra Vez!
             </button>
-            <button id="btn-end-menu" type="button" class="cta-btn cta-secondary">
+            <button id="btn-end-menu" type="button" class="cta-btn cta-secondary sheen-surface" data-magnetic="5">
               Menú
             </button>
           </div>

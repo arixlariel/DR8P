@@ -39,6 +39,8 @@ export class CharacterPreview {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 30);
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly deformGroup = new THREE.Group();
+  private readonly deformMatrix = new THREE.Matrix4();
   private charRoot: THREE.Group | null = null;
   private bodyGroup: THREE.Group | null = null;
   private faceRig: THREE.Group | null = null;
@@ -54,8 +56,17 @@ export class CharacterPreview {
   private dragYaw = 0;
   private dragging = false;
   private lastPointerX = 0;
+  private lastPointerY = 0;
   private rotateLeft = false;
   private rotateRight = false;
+
+  // Elastic flesh-stretch damped spring state (applied uniformly to deformGroup)
+  private targetPullX = 0;
+  private targetPullY = 0;
+  private pullX = 0;
+  private pullY = 0;
+  private velX = 0;
+  private velY = 0;
 
   // Subtle mouse tracking state
   private pointerNormX = 0;
@@ -85,22 +96,33 @@ export class CharacterPreview {
     const rim = new THREE.DirectionalLight(0xbae6fd, 0.55);
     rim.position.set(-2.6, 2.2, -2.6);
     this.scene.add(hemi, key, rim);
+    this.deformGroup.matrixAutoUpdate = false;
+    this.scene.add(this.deformGroup);
 
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.dragging = true;
       this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      // Subtle tactile squish impulse when grabbing the character
+      this.velY -= 1.4;
       dom.setPointerCapture(e.pointerId);
     });
     dom.addEventListener('pointermove', (e) => {
       if (!this.dragging) return;
       const dx = e.clientX - this.lastPointerX;
+      const dy = e.clientY - this.lastPointerY;
       this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
       this.dragYaw += dx * 0.014;
+      this.targetPullX = Math.max(-1, Math.min(1, this.targetPullX + dx * 0.012));
+      this.targetPullY = Math.max(-0.85, Math.min(0.85, this.targetPullY - dy * 0.012));
     });
     const endDrag = () => {
       this.dragging = false;
+      this.targetPullX = 0;
+      this.targetPullY = 0;
     };
     dom.addEventListener('pointerup', endDrag);
     dom.addEventListener('pointercancel', endDrag);
@@ -141,6 +163,8 @@ export class CharacterPreview {
       this.rotateLeft = false;
       this.rotateRight = false;
       this.dragging = false;
+      this.targetPullX = 0;
+      this.targetPullY = 0;
       this.pointerNormX = 0;
       this.pointerNormY = 0;
     });
@@ -155,7 +179,7 @@ export class CharacterPreview {
     this.customKey = key;
 
     if (this.charRoot) {
-      this.scene.remove(this.charRoot);
+      this.deformGroup.remove(this.charRoot);
     }
     const built = buildCharacter(custom, { mode: 'preview', castShadow: false });
     this.charRoot = built.root;
@@ -166,7 +190,7 @@ export class CharacterPreview {
     this.flameGroup = built.flameGroup;
     this.blinkTargets = built.blinkTargets;
     this.accentSpinners = built.accentSpinners;
-    this.scene.add(this.charRoot);
+    this.deformGroup.add(this.charRoot);
 
     if (this.hasInitialized) {
       this.hopTimer = this.hopDuration;
@@ -224,8 +248,54 @@ export class CharacterPreview {
       this.armL.rotation.z = -0.42 - breath * 0.055 - hopLift;
     }
 
+    // Elastic flesh-stretch + underdamped spring rebound on unified deformGroup
+    // Wraps entire charRoot so body, outline, face, ears, hats, accessories, and propulsores deform in 100% lockstep!
+    if (this.dragging) {
+      // Gentle relaxation if user holds pointer still mid-drag
+      const holdDecay = Math.exp(-clampedDt * 2.4);
+      this.targetPullX *= holdDecay;
+      this.targetPullY *= holdDecay;
+    }
+    const stiffness = this.dragging ? 155 : 235;
+    const damping = this.dragging ? 15 : 9.8;
+    const ax = (this.targetPullX - this.pullX) * stiffness - this.velX * damping;
+    const ay = (this.targetPullY - this.pullY) * stiffness - this.velY * damping;
+    this.velX += ax * clampedDt;
+    this.velY += ay * clampedDt;
+    this.pullX += this.velX * clampedDt;
+    this.pullY += this.velY * clampedDt;
+
+    if (!this.dragging && Math.abs(this.pullX) < 0.0005 && Math.abs(this.velX) < 0.0005) {
+      this.pullX = 0;
+      this.velX = 0;
+    }
+    if (!this.dragging && Math.abs(this.pullY) < 0.0005 && Math.abs(this.velY) < 0.0005) {
+      this.pullY = 0;
+      this.velY = 0;
+    }
+
+    const px = this.pullX;
+    const py = this.pullY;
+    const dsx = Math.max(0.76, Math.min(1.28, 1 + Math.abs(px) * 0.18 - py * 0.1));
+    const dsy = Math.max(0.76, Math.min(1.28, 1 + py * 0.2 - Math.abs(px) * 0.1));
+    const dsz = 1 / Math.sqrt(dsx * dsy);
+    const shearX = px * 0.25;
+    const tx = px * 0.15;
+    const ty = py * 0.11;
+
+    // Column-major affine matrix: scale + X-by-Y shear + translation
+    this.deformMatrix.set(
+      dsx, shearX, 0, tx,
+      0,   dsy,    0, ty,
+      0,   0,    dsz, 0,
+      0,   0,      0, 1
+    );
+    this.deformGroup.matrix.copy(this.deformMatrix);
+    this.deformGroup.matrixWorldNeedsUpdate = true;
+
     // Subtle mouse tracking + charming idle head tilt sway
-    const facingForward = !this.dragging && Math.cos(this.dragYaw) > 0.2;
+    const pulling = this.dragging || Math.hypot(px, py) > 0.06;
+    const facingForward = !pulling && Math.cos(this.dragYaw) > 0.2;
     const targetYaw = facingForward ? this.pointerNormX * 0.22 : 0;
     const targetPitch = facingForward ? this.pointerNormY * 0.12 : 0;
     const lookBlend = 1 - Math.exp(-clampedDt * 8);

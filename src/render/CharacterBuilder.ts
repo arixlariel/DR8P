@@ -223,6 +223,50 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
 };
 
 const skinTextureCache = new Map<string, THREE.CanvasTexture>();
+const pupilTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function createPupilTexture(pupilHex: number, glowHex?: number): THREE.CanvasTexture {
+  const key = `${pupilHex.toString(16)}_${glowHex ? glowHex.toString(16) : 'none'}`;
+  const cached = pupilTextureCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  // Base dark glossy pupil
+  ctx.fillStyle = hexToCss(pupilHex);
+  ctx.fillRect(0, 0, size, size);
+
+  if (glowHex) {
+    // Subtle glowing inner iris ring around the pupil
+    const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 72);
+    grad.addColorStop(0, hexToCss(pupilHex));
+    grad.addColorStop(0.68, hexToCss(pupilHex));
+    grad.addColorStop(1, hexToCss(glowHex));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  // Paint crisp white specular catchlight dots FLUSH onto the pupil surface
+  // (sphere rotated -PI/2 around Y places u=0.5, v=0.5 at front +Z)
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(110, 102, 18, 20, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(146, 150, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  pupilTextureCache.set(key, tex);
+  return tex;
+}
 
 // Shared 3-band PEAK cel-shading gradient map
 let sharedToonGradient: THREE.DataTexture | null = null;
@@ -414,7 +458,7 @@ function createBodySkinTexture(
   ctx.save();
   switch (pattern) {
     case 'freckles': {
-      // Soft cream tummy oval + cute subtle freckles ONLY on outer cheeks & torso
+      // Soft cream tummy oval + cute subtle freckles ONLY on outer facial cheeks (clean arms/shoulders!)
       ctx.fillStyle = patCss;
       ctx.globalAlpha = 0.92;
       ctx.beginPath();
@@ -425,8 +469,6 @@ function createBodySkinTexture(
       const cheekDots: Array<[number, number, number]> = [
         [182, 198, 4.6], [194, 208, 3.8], [176, 214, 4.0],
         [330, 198, 4.6], [318, 208, 3.8], [336, 214, 4.0],
-        [124, 340, 6.5], [150, 385, 5.5], [108, 420, 6.0],
-        [388, 340, 6.5], [362, 385, 5.5], [404, 420, 6.0],
       ];
       for (const [x, y, r] of cheekDots) {
         ctx.beginPath();
@@ -811,7 +853,329 @@ function buildLeg(
   return pivot;
 }
 
-// Note: All face/hat/ear/visor coordinates are in faceRig local space (centered at world y = 0.34)
+function buildStyleEars(
+  parent: THREE.Group,
+  pattern: SkinPattern,
+  baseColor: number,
+  patternColor: number,
+  accentColor: number,
+  isFluorescent: boolean
+): void {
+  const mainMat = makeToonMat({
+    color: baseColor,
+    emissive: isFluorescent ? baseColor : 0x000000,
+    emissiveIntensity: isFluorescent ? 0.42 : 0,
+  });
+  const patMat = makeToonMat({
+    color: patternColor,
+    emissive: isFluorescent && pattern === 'neon_circuit' ? patternColor : 0x000000,
+    emissiveIntensity: isFluorescent && pattern === 'neon_circuit' ? 0.65 : 0,
+  });
+  const accentMat = makeToonMat({ color: accentColor });
+
+  switch (pattern) {
+    case 'freckles': {
+      // Coral: cute scalloped coral-fin / seashell fan ears (3 radiating lobes)
+      const lobeGeo = new THREE.SphereGeometry(0.056, 14, 12);
+      const innerMat = makeToonMat({ color: 0xfff5e4 });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.372, 0.015, -0.015);
+        earG.rotation.y = -side * 0.22;
+
+        const lobes: Array<[number, number, number, number]> = [
+          [side * 0.042, 0.052, 0.0, 0.92],
+          [side * 0.068, 0.004, 0.0, 1.05],
+          [side * 0.044, -0.046, 0.0, 0.88],
+        ];
+        for (const [lx, ly, lz, sc] of lobes) {
+          const lobe = new THREE.Mesh(lobeGeo, mainMat);
+          lobe.scale.set(1.15 * sc, 0.72 * sc, 0.42 * sc);
+          lobe.position.set(lx, ly, lz);
+          earG.add(lobe);
+          addOutlineMesh(earG, lobeGeo, 1.3 * sc, 0.88 * sc, 0.56 * sc, [lx, ly, lz]);
+        }
+
+        const innerShell = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), innerMat);
+        innerShell.scale.set(0.95, 0.85, 0.35);
+        innerShell.position.set(side * 0.032, 0.005, 0.018);
+        earG.add(innerShell);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'vitiligo': {
+      // Vitíligo: soft rounded floppy puppy/fawn ears with subtle snow-white patch tip
+      const earGeo = new THREE.CapsuleGeometry(0.056, 0.135, 10, 14);
+      const tipGeo = new THREE.SphereGeometry(0.058, 12, 10);
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.382, 0.055, -0.01);
+        earG.rotation.z = side * 0.32;
+        earG.rotation.y = -side * 0.16;
+
+        const ear = new THREE.Mesh(earGeo, mainMat);
+        ear.scale.set(0.72, 1.0, 0.56);
+        ear.position.set(0, -0.075, 0);
+        earG.add(ear);
+        addOutlineMesh(earG, earGeo, 0.86, 1.08, 0.7, [0, -0.075, 0]);
+
+        // Snow-white vitiligo patch on ear tip (asymmetric larger on left ear)
+        const tipScale = side === -1 ? 1.02 : 0.78;
+        const tip = new THREE.Mesh(tipGeo, patMat);
+        tip.scale.set(0.74 * tipScale, 0.92 * tipScale, 0.58 * tipScale);
+        tip.position.set(0, -0.145, 0.004);
+        earG.add(tip);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'polka': {
+      // Menta: crisp pointed cat/fox ears with contrasting dark navy inner triangles
+      const outerGeo = new THREE.ConeGeometry(0.088, 0.195, 4);
+      const innerGeo = new THREE.ConeGeometry(0.05, 0.13, 4);
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.305, 0.215, -0.01);
+        earG.rotation.z = -side * 0.56;
+        earG.rotation.y = side * 0.18;
+
+        const outer = new THREE.Mesh(outerGeo, mainMat);
+        outer.scale.set(1.0, 1.0, 0.56);
+        outer.position.set(0, 0.085, 0);
+        earG.add(outer);
+        addOutlineMesh(earG, outerGeo, 1.14, 1.08, 0.72, [0, 0.085, 0]);
+
+        const inner = new THREE.Mesh(innerGeo, patMat);
+        inner.scale.set(0.95, 0.95, 0.35);
+        inner.position.set(0, 0.072, 0.028);
+        earG.add(inner);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'stripes': {
+      // Abejita: bouncy twin curved bee antennae-ears with round golden bobble tips
+      const bobbleGeo = new THREE.SphereGeometry(0.058, 14, 12);
+      for (const side of [-1, 1]) {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.31, 0.16, 0.0),
+          new THREE.Vector3(side * 0.41, 0.24, 0.02),
+          new THREE.Vector3(side * 0.44, 0.33, 0.04),
+        ]);
+        const stemGeo = new THREE.TubeGeometry(curve, 12, 0.018, 8, false);
+        const stem = new THREE.Mesh(stemGeo, patMat);
+        parent.add(stem);
+
+        const tip = new THREE.Mesh(bobbleGeo, mainMat);
+        tip.position.set(side * 0.44, 0.34, 0.04);
+        parent.add(tip);
+        addOutlineMesh(parent, bobbleGeo, 1.18, 1.18, 1.18, [side * 0.44, 0.34, 0.04]);
+      }
+      break;
+    }
+
+    case 'spots': {
+      // Pitufo: charming big cupped elf/smurf side ears
+      const earGeo = new THREE.SphereGeometry(0.102, 18, 14);
+      const dimpleMat = makeToonMat({ color: 0x6d28d9 });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.388, 0.015, -0.01);
+        earG.rotation.y = -side * 0.25;
+        earG.rotation.z = -side * 0.12;
+
+        const lobe = new THREE.Mesh(earGeo, mainMat);
+        lobe.scale.set(0.88, 1.15, 0.56);
+        earG.add(lobe);
+        addOutlineMesh(earG, earGeo, 1.0, 1.26, 0.7);
+
+        const inner = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), dimpleMat);
+        inner.scale.set(0.68, 0.92, 0.32);
+        inner.position.set(side * 0.012, -0.005, 0.036);
+        earG.add(inner);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'bandana': {
+      // Bandana: sleek angled wolf/ninja ears
+      const earGeo = new THREE.ConeGeometry(0.074, 0.215, 5);
+      const innerGeo = new THREE.ConeGeometry(0.042, 0.14, 4);
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.325, 0.165, -0.035);
+        earG.rotation.z = -side * 0.72;
+        earG.rotation.x = -0.22;
+
+        const outer = new THREE.Mesh(earGeo, mainMat);
+        outer.scale.set(0.95, 1.0, 0.58);
+        outer.position.set(0, 0.095, 0);
+        earG.add(outer);
+        addOutlineMesh(earG, earGeo, 1.12, 1.08, 0.74, [0, 0.095, 0]);
+
+        const inner = new THREE.Mesh(innerGeo, patMat);
+        inner.scale.set(0.9, 0.95, 0.35);
+        inner.position.set(0, 0.08, 0.025);
+        earG.add(inner);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'cheeks': {
+      // Lima: playful bouncy twin leaf-sprout / frog-tuft ears
+      const leafGeo = new THREE.SphereGeometry(0.074, 14, 12);
+      const veinMat = makeToonMat({ color: 0xd9f99d });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.355, 0.125, -0.01);
+        earG.rotation.z = -side * 0.65;
+
+        const leaf = new THREE.Mesh(leafGeo, mainMat);
+        leaf.scale.set(0.68, 1.42, 0.34);
+        leaf.position.set(0, 0.09, 0);
+        earG.add(leaf);
+        addOutlineMesh(earG, leafGeo, 0.84, 1.56, 0.5, [0, 0.09, 0]);
+
+        const vein = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.11, 6, 8), veinMat);
+        vein.position.set(0, 0.085, 0.02);
+        earG.add(vein);
+
+        const smallLeaf = new THREE.Mesh(leafGeo, accentMat);
+        smallLeaf.scale.set(0.46, 0.88, 0.28);
+        smallLeaf.position.set(side * 0.042, 0.04, 0.005);
+        smallLeaf.rotation.z = -side * 0.48;
+        earG.add(smallLeaf);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'panda': {
+      // Panda: iconic round black panda bear ears
+      const bearEarGeo = new THREE.SphereGeometry(0.106, 18, 14);
+      const innerPadMat = makeToonMat({ color: 0x3f3f46 });
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(bearEarGeo, patMat);
+        ear.scale.set(1.0, 1.0, 0.65);
+        ear.position.set(side * 0.295, 0.255, -0.02);
+        parent.add(ear);
+        addOutlineMesh(parent, bearEarGeo, 1.12, 1.12, 0.78, [side * 0.295, 0.255, -0.02]);
+
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), innerPadMat);
+        pad.scale.set(1.0, 1.0, 0.35);
+        pad.position.set(side * 0.295, 0.25, 0.036);
+        parent.add(pad);
+      }
+      break;
+    }
+
+    case 'neon_circuit': {
+      // Flúor: futuristic cyber-cat geometric neon-rimmed ear pods
+      const podGeo = new THREE.CylinderGeometry(0.032, 0.088, 0.175, 6);
+      const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.32, 0.175, -0.01);
+        earG.rotation.z = -side * 0.62;
+
+        const pod = new THREE.Mesh(podGeo, mainMat);
+        pod.scale.set(1.0, 1.0, 0.56);
+        pod.position.set(0, 0.08, 0);
+        earG.add(pod);
+        addOutlineMesh(earG, podGeo, 1.14, 1.08, 0.72, [0, 0.08, 0]);
+
+        const neonRim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 8, 6), cyanGlow);
+        neonRim.scale.set(0.9, 1.35, 0.7);
+        neonRim.position.set(0, 0.075, 0.028);
+        earG.add(neonRim);
+
+        const node = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), cyanGlow);
+        node.position.set(0, 0.17, 0);
+        earG.add(node);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'volt_bolts': {
+      // Eléctrico: jagged electric lightning-bolt spark ears with glowing cyan tips
+      const segGeo = new THREE.BoxGeometry(0.048, 0.115, 0.034);
+      const sparkMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const whiteSpark = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.365, 0.06, -0.01);
+        earG.rotation.z = -side * 0.85;
+
+        const seg1 = new THREE.Mesh(segGeo, patMat);
+        seg1.position.set(0, 0.05, 0);
+        seg1.rotation.z = side * 0.25;
+        earG.add(seg1);
+        addOutlineMesh(earG, segGeo, 1.24, 1.12, 1.3, [0, 0.05, 0], [0, 0, side * 0.25]);
+
+        const seg2 = new THREE.Mesh(segGeo, sparkMat);
+        seg2.scale.set(0.84, 1.05, 0.9);
+        seg2.position.set(-side * 0.022, 0.145, 0);
+        seg2.rotation.z = -side * 0.38;
+        earG.add(seg2);
+
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.075, 4), whiteSpark);
+        tip.position.set(side * 0.015, 0.22, 0);
+        tip.rotation.z = -side * 0.25;
+        earG.add(tip);
+
+        parent.add(earG);
+      }
+      break;
+    }
+
+    case 'toxic_splatter': {
+      // Tóxico: spiky bat/goblin radioactive fin ears with glowing toxic lime rims
+      const finGeo = new THREE.ConeGeometry(0.078, 0.23, 4);
+      const subFinGeo = new THREE.ConeGeometry(0.052, 0.145, 4);
+      const limeGlow = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.375, 0.045, -0.02);
+        earG.rotation.z = -side * 1.12;
+        earG.rotation.y = -side * 0.18;
+
+        const mainFin = new THREE.Mesh(finGeo, patMat);
+        mainFin.scale.set(1.0, 1.0, 0.45);
+        mainFin.position.set(0, 0.105, 0);
+        earG.add(mainFin);
+        addOutlineMesh(earG, finGeo, 1.14, 1.08, 0.65, [0, 0.105, 0]);
+
+        const subFin = new THREE.Mesh(subFinGeo, patMat);
+        subFin.scale.set(0.95, 1.0, 0.42);
+        subFin.position.set(side * 0.048, 0.045, 0);
+        subFin.rotation.z = -side * 0.45;
+        earG.add(subFin);
+
+        const glowRidge = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.165, 4), limeGlow);
+        glowRidge.scale.set(0.9, 1.0, 0.28);
+        glowRidge.position.set(0, 0.095, 0.024);
+        earG.add(glowRidge);
+
+        parent.add(earG);
+      }
+      break;
+    }
+  }
+}
 function buildClassicEyes(
   parent: THREE.Group,
   personality: StylePersonality,
@@ -828,21 +1192,12 @@ function buildClassicEyes(
       })
     : makeToonMat({ color: 0xffffff });
 
-  const pupilMat = glowColor
-    ? makeToonMat({
-        color: 0x0b1020,
-        emissive: glowColor,
-        emissiveIntensity: 0.25,
-      })
-    : new THREE.MeshBasicMaterial({ color: 0x121526 });
+  const pupilTex = createPupilTexture(glowColor ? 0x0b1020 : 0x121526, glowColor);
+  const pupilMat = new THREE.MeshBasicMaterial({ map: pupilTex });
 
-  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  // Bigger, wider-spaced PEAK expressive eyes
+  // Bigger, wider-spaced PEAK expressive eyes (ONLY 2 physical 3D levels: sclera + pupil, with glints flush on pupil!)
   const scleraGeo = new THREE.SphereGeometry(0.076 * s, 18, 14);
-  const pupilGeo = new THREE.SphereGeometry(0.052 * s, 14, 12);
-  const shineGeo = new THREE.SphereGeometry(0.02 * s, 10, 8);
-  const shine2Geo = new THREE.SphereGeometry(0.01 * s, 8, 8);
+  const pupilGeo = new THREE.SphereGeometry(0.052 * s, 16, 14);
 
   for (const side of [-1, 1]) {
     const eyeGroup = new THREE.Group();
@@ -856,15 +1211,8 @@ function buildClassicEyes(
     const pupil = new THREE.Mesh(pupilGeo, pupilMat);
     pupil.scale.set(0.92, 1.06, 0.46);
     pupil.position.set(0, -0.004, 0.024 * s);
+    pupil.rotation.y = -Math.PI / 2; // aligns flush painted catchlights directly to +Z front
     eyeGroup.add(pupil);
-
-    const shine = new THREE.Mesh(shineGeo, shineMat);
-    shine.position.set(-0.02 * s, 0.024 * s, 0.044 * s);
-    eyeGroup.add(shine);
-
-    const shine2 = new THREE.Mesh(shine2Geo, shineMat);
-    shine2.position.set(0.018 * s, -0.02 * s, 0.044 * s);
-    eyeGroup.add(shine2);
 
     parent.add(eyeGroup);
     blinkTargets.push(eyeGroup);
@@ -1071,20 +1419,15 @@ function buildVisor(
     iris.position.set(0, -0.002, 0.03);
     eyeGroup.add(iris);
 
+    const pupilTex = createPupilTexture(0x0f172a, personality.eyeGlowColor);
     const pupil = new THREE.Mesh(
-      new THREE.SphereGeometry(0.048, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a })
+      new THREE.SphereGeometry(0.052, 16, 12),
+      new THREE.MeshBasicMaterial({ map: pupilTex })
     );
     pupil.scale.set(1, 1, 0.45);
     pupil.position.set(0, -0.002, 0.044);
+    pupil.rotation.y = -Math.PI / 2;
     eyeGroup.add(pupil);
-
-    const gleam = new THREE.Mesh(
-      new THREE.SphereGeometry(0.024, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    gleam.position.set(-0.038, 0.034, 0.056);
-    eyeGroup.add(gleam);
 
     parent.add(eyeGroup);
     blinkTargets.push(eyeGroup);
@@ -1309,16 +1652,22 @@ function buildHat(
       helmetGroup.add(clip);
     }
 
-    const emblemBack = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.02, 16), rimMat);
-    emblemBack.rotation.x = Math.PI / 2 - 0.28;
-    emblemBack.position.set(0, 0.145, 0.365);
-    helmetGroup.add(emblemBack);
+    // Crisp "8" emblem in the center of the military helmet (for DR8P!)
+    const emblemGroup = new THREE.Group();
+    emblemGroup.position.set(0, 0.148, 0.365);
+    emblemGroup.rotation.x = -0.28;
 
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), badgeMat);
-    star.scale.set(1, 1, 0.42);
-    star.position.set(0, 0.15, 0.38);
-    star.rotation.x = -0.28;
-    helmetGroup.add(star);
+    const emblemBack = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.02, 20), rimMat);
+    emblemBack.rotation.x = Math.PI / 2;
+    emblemGroup.add(emblemBack);
+
+    const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0085, 10, 22), badgeMat);
+    topLoop.position.set(0, 0.022, 0.014);
+    const botLoop = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0088, 10, 22), badgeMat);
+    botLoop.position.set(0, -0.022, 0.014);
+    emblemGroup.add(topLoop, botLoop);
+
+    helmetGroup.add(emblemGroup);
 
     parent.add(helmetGroup);
     return;
@@ -1872,33 +2221,8 @@ export function buildCharacter(
   const blinkTargets: THREE.Object3D[] = [];
   const accentSpinners: THREE.Object3D[] = [];
 
-  // Per-style sculpted ears (in faceRig local space)
-  const earColor = personality.earColorOverride ?? custom.color;
-  const earMat = makeToonMat({
-    color: earColor,
-    emissive: isFluorescent && !personality.earColorOverride ? custom.color : 0x000000,
-    emissiveIntensity: isFluorescent && !personality.earColorOverride ? 0.38 : 0,
-  });
-  if (personality.earStyle === 'bear') {
-    const bearEarGeo = new THREE.SphereGeometry(0.112, 18, 14);
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(bearEarGeo, earMat);
-      ear.scale.set(1.0, 1.0, 0.65);
-      ear.position.set(side * 0.275, 0.285, -0.02);
-      faceRig.add(ear);
-      addOutlineMesh(faceRig, bearEarGeo, 1.12, 1.12, 0.78, [side * 0.275, 0.285, -0.02]);
-    }
-  } else {
-    const earRadius = personality.earStyle === 'large' ? 0.092 : personality.earStyle === 'compact' ? 0.062 : 0.076;
-    const earGeo = new THREE.SphereGeometry(earRadius, 16, 12);
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(earGeo, earMat);
-      ear.scale.set(0.66, 1.0, 0.85);
-      ear.position.set(side * 0.385, 0.01, -0.015);
-      faceRig.add(ear);
-      addOutlineMesh(faceRig, earGeo, 0.78, 1.13, 0.96, [side * 0.385, 0.01, -0.015]);
-    }
-  }
+  // Unique, original sculpted 3D ears for all 11 styles (in faceRig local space)
+  buildStyleEars(faceRig, pattern, custom.color, patternColor, custom.accentColor, isFluorescent);
 
   // Per-style sculpted nose
   const noseMat = makeToonMat({ color: noseColor });
