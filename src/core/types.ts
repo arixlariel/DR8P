@@ -6,7 +6,7 @@ export type RunnerStatus = 'dropping' | 'clinging' | 'airborne' | 'eliminated';
 
 export type EliminationReason = 'abyss' | 'obstacle';
 
-export type ObstacleKind = 'saw' | 'piston' | 'bumper';
+export type ObstacleKind = 'saw' | 'piston' | 'bumper' | 'laser' | 'pendulum' | 'spike_bar';
 
 export type BotTier = 'rookie' | 'mid' | 'ace';
 
@@ -158,6 +158,7 @@ export interface GameSnapshot {
   phase: GamePhase;
   round: number;
   mapNumber: number;
+  round0Stage: number; // 0 if map > 0, else 1..3 for the 3 tiebreaker rounds of map 0
   wallHeight: number;
   targetWallHeight: number;
   speed: number;

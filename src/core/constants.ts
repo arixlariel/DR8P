@@ -17,14 +17,22 @@ export const BOTTOM_DEATH_Y = -0.35;
 export const AIR_CLEARANCE_OFFSET = 1.32;
 
 // Round timing
-export const MAX_ROUNDS = 9; // Round 1 = map 8 ... Round 9 = map 0
+export const MAX_ROUNDS = 11; // Round 1..8 = maps 8..1, Round 9..11 = map 0 (3 tiebreaker rounds)
 export const DROP_IN_DURATION = 1.45;
 export const ROUND_CLEAR_DURATION = 1.65;
-export const DROP_GRACE_DURATION = 0.55;
+export const DROP_GRACE_DURATION = 0.42;
 export const TOURNAMENT_BOT_TOTAL = 20;
 
 export function getMapNumber(round: number): number {
   return Math.max(0, 9 - Math.max(1, round));
+}
+
+export function getRound0Stage(round: number): number {
+  return round >= 9 ? Math.min(3, round - 8) : 0;
+}
+
+export function getDropGraceDuration(speed: number): number {
+  return Math.max(0.18, Math.min(0.45, 9.5 / Math.max(18, speed)));
 }
 
 export interface EmoteDef {

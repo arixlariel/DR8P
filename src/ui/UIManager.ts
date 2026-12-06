@@ -40,6 +40,7 @@ export class UIManager {
 
   private readonly emoteFeed = document.getElementById('emote-feed')!;
   private readonly emoteBar = document.getElementById('emote-bar')!;
+  private readonly topNotice = document.getElementById('top-notice')!;
   private readonly centerCallout = document.getElementById('center-callout')!;
   private readonly hudBottom = document.getElementById('hud-bottom')!;
   private readonly localRoster = document.getElementById('local-roster')!;
@@ -70,6 +71,7 @@ export class UIManager {
   private debugStartMap = 8;
   private lastMode: GameMode = 'tournament';
   private calloutTimeout: number | null = null;
+  private topNoticeTimeout: number | null = null;
   private endScreenTimeout: number | null = null;
   private lastPhase = '';
   private renderedTouchPadCount = 0;
@@ -83,7 +85,7 @@ export class UIManager {
   ) {
     if (this.touchMode) {
       document.documentElement.classList.add('is-touch');
-      this.btnPlayAgain.textContent = 'Jugar de Nuevo';
+      this.btnPlayAgain.textContent = '¡Otra Vez!';
     }
     this.bindEvents();
     this.renderLocalKeyTest();
@@ -339,6 +341,17 @@ export class UIManager {
     }, durationMs);
   }
 
+  public showTopNotice(text: string, durationMs = 3200): void {
+    this.topNotice.textContent = text;
+    this.topNotice.classList.remove('hidden');
+    if (this.topNoticeTimeout !== null) {
+      window.clearTimeout(this.topNoticeTimeout);
+    }
+    this.topNoticeTimeout = window.setTimeout(() => {
+      this.topNotice.classList.add('hidden');
+    }, durationMs);
+  }
+
   public update(snap: GameSnapshot): void {
     this.recWins.textContent = String(snap.highScores.tournamentWins);
     this.recBestRound.textContent = `Ronda ${snap.highScores.bestRound}`;
@@ -372,9 +385,24 @@ export class UIManager {
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
-        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.mapNumber}`, 1400);
+        if (snap.round0Stage > 0) {
+          this.showCallout(`RONDA 0 · ${snap.round0Stage}/3`, 1400);
+          const msg =
+            snap.round0Stage === 1
+              ? '¡DESEMPATE EN RONDA 0! · 3 ASALTOS PARA DECIDIR EL GANADOR (1/3)'
+              : snap.round0Stage === 2
+                ? '¡DESEMPATE EN RONDA 0! · ASALTO 2/3'
+                : '¡ÚLTIMO ASALTO DE DESEMPATE EN RONDA 0! (3/3)';
+          this.showTopNotice(msg, 3400);
+        } else {
+          this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.mapNumber}`, 1400);
+        }
       } else if (snap.phase === 'round_clear') {
-        this.showCallout(`¡RONDA ${snap.mapNumber} SUPERADA!`, 1350);
+        const label =
+          snap.round0Stage > 0
+            ? `¡ASALTO ${snap.round0Stage}/3 SUPERADO!`
+            : `¡RONDA ${snap.mapNumber} SUPERADA!`;
+        this.showCallout(label, 1350);
       } else if (snap.phase === 'game_over') {
         if (this.endScreenTimeout !== null) {
           window.clearTimeout(this.endScreenTimeout);
@@ -389,7 +417,8 @@ export class UIManager {
 
     if (isMenu) return;
 
-    this.hudRoundVal.textContent = String(snap.mapNumber);
+    this.hudRoundVal.textContent =
+      snap.round0Stage > 0 ? `0·${snap.round0Stage}/3` : String(snap.mapNumber);
     this.hudDistVal.textContent = `${Math.floor(snap.totalDistance)}m`;
     this.hudLapBar.style.width = `${(snap.lapRatio * 100).toFixed(1)}%`;
 

@@ -48,6 +48,22 @@ export class ObstacleVisuals {
     emissive: 0xd90429,
     emissiveIntensity: 0.18,
   });
+  private readonly laserMat = new THREE.MeshStandardMaterial({
+    color: 0x00f5d4,
+    emissive: 0x00f5d4,
+    emissiveIntensity: 0.85,
+    roughness: 0.15,
+  });
+  private readonly maceMat = new THREE.MeshStandardMaterial({
+    color: 0x9b5de5,
+    roughness: 0.25,
+    metalness: 0.35,
+  });
+  private readonly spikeBarMat = new THREE.MeshStandardMaterial({
+    color: 0xff7b00,
+    roughness: 0.28,
+    metalness: 0.25,
+  });
 
   public rebuild(obstacles: ObstacleDef[], wallHeight: number, roundKey: string, mapNumber = 8): void {
     if (this.currentKey === roundKey) return;
@@ -123,6 +139,75 @@ export class ObstacleVisuals {
         );
         band.position.copy(block.position);
         mover.add(band);
+      } else if (obs.kind === 'laser') {
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(obs.halfHeightY * 0.65, obs.halfHeightY * 0.65, obs.halfWidthS * 2, 10),
+          this.laserMat
+        );
+        beam.rotation.z = Math.PI / 2;
+        beam.position.set(0, 0, obs.protrusion * 0.55);
+        mover.add(beam);
+
+        const capGeo = new THREE.BoxGeometry(0.45, obs.halfHeightY * 1.6, 0.7);
+        const capL = new THREE.Mesh(capGeo, this.railMat);
+        capL.position.set(-obs.halfWidthS, 0, obs.protrusion * 0.52);
+        const capR = new THREE.Mesh(capGeo, this.railMat);
+        capR.position.set(obs.halfWidthS, 0, obs.protrusion * 0.52);
+        mover.add(capL, capR);
+      } else if (obs.kind === 'pendulum') {
+        const maceGroup = new THREE.Group();
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(obs.halfHeightY * 0.85, 14, 12),
+          this.maceMat
+        );
+        ball.castShadow = true;
+        maceGroup.add(ball);
+
+        const spikeGeo = new THREE.ConeGeometry(0.18, 0.5, 6);
+        const dirs = [
+          [1, 0, 0],
+          [-1, 0, 0],
+          [0, 1, 0],
+          [0, -1, 0],
+          [0, 0, 1],
+          [0, 0, -1],
+        ];
+        for (const [dx, dy, dz] of dirs) {
+          const sp = new THREE.Mesh(spikeGeo, this.sawMetalMat);
+          const r = obs.halfHeightY * 0.82;
+          sp.position.set(dx * r, dy * r, dz * r);
+          if (dx !== 0) sp.rotation.z = dx > 0 ? -Math.PI / 2 : Math.PI / 2;
+          if (dy < 0) sp.rotation.z = Math.PI;
+          if (dz !== 0) sp.rotation.x = dz > 0 ? Math.PI / 2 : -Math.PI / 2;
+          maceGroup.add(sp);
+        }
+        maceGroup.position.set(0, 0, obs.protrusion * 0.62);
+        mover.add(maceGroup);
+        spinner = maceGroup;
+      } else if (obs.kind === 'spike_bar') {
+        const rollerGroup = new THREE.Group();
+        const cyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(obs.halfHeightY * 0.65, obs.halfHeightY * 0.65, obs.halfWidthS * 1.9, 12),
+          this.spikeBarMat
+        );
+        cyl.rotation.z = Math.PI / 2;
+        cyl.castShadow = true;
+        rollerGroup.add(cyl);
+
+        const spikeGeo = new THREE.ConeGeometry(0.16, 0.45, 6);
+        for (let k = -2; k <= 2; k++) {
+          for (let a = 0; a < 4; a++) {
+            const ang = (a / 4) * Math.PI * 2;
+            const sp = new THREE.Mesh(spikeGeo, this.sawMetalMat);
+            const r = obs.halfHeightY * 0.65;
+            sp.position.set(k * (obs.halfWidthS * 0.36), Math.cos(ang) * r, Math.sin(ang) * r);
+            sp.rotation.x = ang;
+            rollerGroup.add(sp);
+          }
+        }
+        rollerGroup.position.set(0, 0, obs.protrusion * 0.56);
+        mover.add(rollerGroup);
+        spinner = rollerGroup;
       } else {
         // Static bumper bar
         const bar = new THREE.Mesh(

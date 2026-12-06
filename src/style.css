@@ -115,7 +115,8 @@ body {
 }
 
 .hud-round {
-  width: 82px;
+  min-width: 86px;
+  width: auto;
   flex-shrink: 0;
   align-items: center;
   text-align: center;
@@ -1019,6 +1020,39 @@ kbd {
 
 .end-title.is-drp .drp-num {
   color: #ffd166;
+}
+
+.top-notice {
+  position: fixed;
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+  z-index: 22;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 77, 109, 0.96), rgba(255, 159, 28, 0.96));
+  border: 2px solid rgba(255, 255, 255, 0.48);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  font-family: 'Fredoka', system-ui, sans-serif;
+  font-size: clamp(0.9rem, 2.2vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  max-width: min(92vw, 620px);
+  pointer-events: none;
+  animation: topNoticeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes topNoticeSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-28px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
 }
 
 .debug-round-bar {

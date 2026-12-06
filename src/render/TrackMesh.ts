@@ -229,6 +229,78 @@ export class TrackMesh {
     this.mapGroup.add(this.bottomTrimMesh);
   }
 
+  private isPointInPolygon(x: number, y: number, pts: Array<{ x: number; y: number }>): boolean {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x;
+      const yi = pts[i].y;
+      const xj = pts[j].x;
+      const yj = pts[j].y;
+      const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  private sampleInteriorCakePoints(mapNumber: number, step: number, seedOffset: number): Array<{ x: number; z: number }> {
+    const outerPts = getOuterShapePoints(140, mapNumber);
+    const holeCircles = mapNumber === 8 ? getHoleCircles() : [];
+    const holePolys = mapNumber !== 8 ? getMapHolePolygons(mapNumber) : [];
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of outerPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const result: Array<{ x: number; z: number }> = [];
+    let idx = 0;
+    for (let gx = minX + 2.2; gx <= maxX - 2.2; gx += step) {
+      for (let gy = minY + 2.2; gy <= maxY - 2.2; gy += step) {
+        idx++;
+        const jx = gx + ((((idx * 37 + seedOffset) % 100) / 100) - 0.5) * step * 0.7;
+        const jy = gy + ((((idx * 73 + seedOffset) % 100) / 100) - 0.5) * step * 0.7;
+
+        if (!this.isPointInPolygon(jx, jy, outerPts)) continue;
+
+        let inHole = false;
+        for (const hc of holeCircles) {
+          if (Math.hypot(jx - hc.cx, jy - hc.cy) <= hc.radius + 1.6) {
+            inHole = true;
+            break;
+          }
+        }
+        if (inHole) continue;
+
+        for (const hp of holePolys) {
+          if (this.isPointInPolygon(jx, jy, hp.pts)) {
+            inHole = true;
+            break;
+          }
+        }
+        if (inHole) continue;
+
+        // Also ensure slight inset from outer boundary so decorations stay cleanly on top
+        let nearEdge = false;
+        for (let k = 0; k < outerPts.length; k += 2) {
+          if (Math.hypot(jx - outerPts[k].x, jy - outerPts[k].y) < 2.0) {
+            nearEdge = true;
+            break;
+          }
+        }
+        if (nearEdge) continue;
+
+        result.push({ x: jx, z: -jy });
+      }
+    }
+    return result;
+  }
+
   private buildCakeDecorations(mapNumber: number): void {
     const trackLen = getTrackLength(mapNumber);
     const dummy = new THREE.Object3D();
@@ -252,71 +324,98 @@ export class TrackMesh {
     dollopMesh.instanceMatrix.needsUpdate = true;
     this.topDecorGroup.add(dollopMesh);
 
-    // 2. Colorful candy sprinkles scattered on top frosting
-    const sprinkleCount = 160;
-    const sprinkleGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.65, 6);
-    sprinkleGeo.rotateZ(Math.PI / 2);
-    const sprinkleMesh = new THREE.InstancedMesh(sprinkleGeo, this.sprinkleMat, sprinkleCount);
+    // 2. Colorful candy sprinkles across the entire interior top frosting
+    const interiorSprinklePts = this.sampleInteriorCakePoints(mapNumber, 4.4, 17);
+    const sprinkleCount = interiorSprinklePts.length;
     const sprinkleColors = [0xff4d6d, 0x00bbf9, 0xffd166, 0x06d6a0, 0x9b5de5, 0xffffff];
     const tmpColor = new THREE.Color();
 
-    for (let i = 0; i < sprinkleCount; i++) {
-      const s = ((i * 0.6180339887) % 1) * trackLen;
-      const sample = sampleTrack(s, mapNumber);
-      const inset = 2.3 + ((i * 37) % 100) * 0.042;
-      dummy.position.set(sample.x - sample.nx * inset, 0.08, sample.z - sample.nz * inset);
-      dummy.rotation.set(0, ((i * 73) % 360) * (Math.PI / 180), 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      sprinkleMesh.setMatrixAt(i, dummy.matrix);
+    if (sprinkleCount > 0) {
+      const sprinkleGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.72, 6);
+      sprinkleGeo.rotateZ(Math.PI / 2);
+      const sprinkleMesh = new THREE.InstancedMesh(sprinkleGeo, this.sprinkleMat, sprinkleCount);
 
-      tmpColor.setHex(sprinkleColors[i % sprinkleColors.length]);
-      sprinkleMesh.setColorAt(i, tmpColor);
+      for (let i = 0; i < sprinkleCount; i++) {
+        const pt = interiorSprinklePts[i];
+        dummy.position.set(pt.x, 0.08, pt.z);
+        dummy.rotation.set(0, ((i * 73) % 360) * (Math.PI / 180), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        sprinkleMesh.setMatrixAt(i, dummy.matrix);
+
+        tmpColor.setHex(sprinkleColors[i % sprinkleColors.length]);
+        sprinkleMesh.setColorAt(i, tmpColor);
+      }
+      sprinkleMesh.instanceMatrix.needsUpdate = true;
+      if (sprinkleMesh.instanceColor) sprinkleMesh.instanceColor.needsUpdate = true;
+      this.topDecorGroup.add(sprinkleMesh);
     }
-    sprinkleMesh.instanceMatrix.needsUpdate = true;
-    if (sprinkleMesh.instanceColor) sprinkleMesh.instanceColor.needsUpdate = true;
-    this.topDecorGroup.add(sprinkleMesh);
 
-    // 3. Cherries on cream rosettes along the cake centerline
-    const cherryCount = Math.max(8, Math.round(trackLen / 22));
-    const cherryGeo = new THREE.SphereGeometry(0.72, 12, 10);
-    const cherryMesh = new THREE.InstancedMesh(cherryGeo, this.cherryMat, cherryCount);
-    cherryMesh.castShadow = true;
+    // 3. Interior cherries on cream rosettes & colorful candy pearls across the cake top
+    const interiorFeaturePts = this.sampleInteriorCakePoints(mapNumber, 11.5, 91);
+    const cherryPts: Array<{ x: number; z: number }> = [];
+    const candyPts: Array<{ x: number; z: number }> = [];
+    interiorFeaturePts.forEach((pt, idx) => {
+      if (idx % 2 === 0) cherryPts.push(pt);
+      else candyPts.push(pt);
+    });
 
-    const rosetteGeo = new THREE.SphereGeometry(0.95, 10, 8);
-    const rosetteMesh = new THREE.InstancedMesh(rosetteGeo, this.creamMat, cherryCount);
+    if (cherryPts.length > 0) {
+      const cherryGeo = new THREE.SphereGeometry(0.72, 12, 10);
+      const cherryMesh = new THREE.InstancedMesh(cherryGeo, this.cherryMat, cherryPts.length);
+      cherryMesh.castShadow = true;
 
-    const stemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.65, 6);
-    const stemMesh = new THREE.InstancedMesh(stemGeo, this.stemMat, cherryCount);
+      const rosetteGeo = new THREE.SphereGeometry(0.95, 10, 8);
+      const rosetteMesh = new THREE.InstancedMesh(rosetteGeo, this.creamMat, cherryPts.length);
 
-    for (let i = 0; i < cherryCount; i++) {
-      const s = ((i + 0.5) / cherryCount) * trackLen;
-      const sample = sampleTrack(s, mapNumber);
-      const inset = 4.6;
-      const cx = sample.x - sample.nx * inset;
-      const cz = sample.z - sample.nz * inset;
+      const stemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.65, 6);
+      const stemMesh = new THREE.InstancedMesh(stemGeo, this.stemMat, cherryPts.length);
 
-      dummy.position.set(cx, 0.25, cz);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1.1, 0.45, 1.1);
-      dummy.updateMatrix();
-      rosetteMesh.setMatrixAt(i, dummy.matrix);
+      for (let i = 0; i < cherryPts.length; i++) {
+        const pt = cherryPts[i];
 
-      dummy.position.set(cx, 0.85, cz);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      cherryMesh.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(pt.x, 0.25, pt.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1.1, 0.45, 1.1);
+        dummy.updateMatrix();
+        rosetteMesh.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(cx + 0.14, 1.55, cz);
-      dummy.rotation.set(0, 0, -0.28);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      stemMesh.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(pt.x, 0.85, pt.z);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        cherryMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(pt.x + 0.14, 1.55, pt.z);
+        dummy.rotation.set(0, 0, -0.28);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        stemMesh.setMatrixAt(i, dummy.matrix);
+      }
+      rosetteMesh.instanceMatrix.needsUpdate = true;
+      cherryMesh.instanceMatrix.needsUpdate = true;
+      stemMesh.instanceMatrix.needsUpdate = true;
+      this.topDecorGroup.add(rosetteMesh, cherryMesh, stemMesh);
     }
-    rosetteMesh.instanceMatrix.needsUpdate = true;
-    cherryMesh.instanceMatrix.needsUpdate = true;
-    stemMesh.instanceMatrix.needsUpdate = true;
-    this.topDecorGroup.add(rosetteMesh, cherryMesh, stemMesh);
+
+    if (candyPts.length > 0) {
+      const candyGeo = new THREE.SphereGeometry(0.55, 10, 8);
+      const candyMesh = new THREE.InstancedMesh(candyGeo, this.sprinkleMat, candyPts.length);
+      candyMesh.castShadow = true;
+      for (let i = 0; i < candyPts.length; i++) {
+        const pt = candyPts[i];
+        dummy.position.set(pt.x, 0.28, pt.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1.15, 0.65, 1.15);
+        dummy.updateMatrix();
+        candyMesh.setMatrixAt(i, dummy.matrix);
+
+        tmpColor.setHex(sprinkleColors[(i + 2) % sprinkleColors.length]);
+        candyMesh.setColorAt(i, tmpColor);
+      }
+      candyMesh.instanceMatrix.needsUpdate = true;
+      if (candyMesh.instanceColor) candyMesh.instanceColor.needsUpdate = true;
+      this.topDecorGroup.add(candyMesh);
+    }
   }
 
   private buildFinishFlag(mapNumber: number): void {
@@ -366,10 +465,17 @@ export class TrackMesh {
     this.flagClothGeo = clothGeo;
     this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
 
+    const clothPivot = new THREE.Group();
+    clothPivot.position.set(0, poleLen - 0.35, 0);
+    // Rotate flag cloth slightly more downward without changing the 45° pole inclination
+    clothPivot.rotation.z = 0.26;
+    clothPivot.rotation.x = 0.14;
+    angledRig.add(clothPivot);
+
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);
-    cloth.position.set(0, poleLen - clothLen * 0.5 - 0.35, 0);
+    cloth.position.set(0, -clothLen * 0.5, 0);
     cloth.castShadow = true;
-    angledRig.add(cloth);
+    clothPivot.add(cloth);
 
     // Position right at the outer edge (startSample.x, currentHeight, startSample.z)
     // Local +Z = outward normal (nx, nz), local +X = forward tangent (tx, tz)

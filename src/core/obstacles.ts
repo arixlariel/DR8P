@@ -38,10 +38,10 @@ export function generateRoundObstacles(
   const trackLength = getTrackLength(mapNumber);
   const startS = getStartS(mapNumber);
 
-  const safeStart = 46;
+  const safeStart = Math.min(62, Math.max(36, speed * 1.48));
   const safeEnd = 20;
   const usableLength = Math.max(20, trackLength - safeStart - safeEnd);
-  const minGap = Math.max(20, speed * 0.78);
+  const minGap = Math.max(18, speed * 0.72);
   const maxFit = Math.floor(usableLength / minGap);
   const targetCount = Math.min(maxFit, Math.min(20, 6 + Math.floor((round - 1) * 1.45)));
 
@@ -49,21 +49,19 @@ export function generateRoundObstacles(
 
   const slotSize = usableLength / targetCount;
 
+  // Build available obstacle pool unlocked by round
+  const pool: ObstacleKind[] = ['saw', 'piston'];
+  if (round <= 4) pool.push('bumper');
+  if (round >= 2) pool.push('laser');
+  if (round >= 3) pool.push('pendulum');
+  if (round >= 4) pool.push('spike_bar');
+
   for (let i = 0; i < targetCount; i++) {
     const jitter = (rng() - 0.5) * slotSize * 0.34;
     const progressS = safeStart + (i + 0.5) * slotSize + jitter;
     const s = wrapS(startS + progressS, trackLength);
 
-    // Choose obstacle kind: mostly rhythmic moving saws & pistons, occasional static bumper in rounds 1-3
-    const roll = rng();
-    let kind: ObstacleKind;
-    if (round <= 3 && roll < 0.24) {
-      kind = 'bumper';
-    } else if (roll < 0.62) {
-      kind = 'saw';
-    } else {
-      kind = 'piston';
-    }
+    const kind = pool[Math.floor(rng() * pool.length)];
 
     // Scale obstacle size proportionally on thin walls so a passable gap or parabola vault always exists
     const maxAllowedHalfH = Math.max(0.45, wallHeight * 0.22);
@@ -102,6 +100,57 @@ export function generateRoundObstacles(
         halfWidthS: 1.05,
         halfHeightY,
         protrusion: 1.18,
+      });
+    } else if (kind === 'laser') {
+      // Wide neon laser bar unlocked at Round 2 (Map 7)
+      const halfHeightY = Math.min(0.45, maxAllowedHalfH * 0.68);
+      const margin = halfHeightY + 0.35;
+      const usableH = Math.max(0.4, wallHeight - margin * 2);
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY: wallHeight * 0.5,
+        amplitude: usableH * (0.35 + rng() * 0.14),
+        frequency: (1.5 + Math.min(1.8, (round - 1) * 0.18)) * (0.85 + rng() * 0.3),
+        phase: rng() * Math.PI * 2,
+        halfWidthS: 2.35,
+        halfHeightY,
+        protrusion: 1.15,
+      });
+    } else if (kind === 'pendulum') {
+      // Fast swinging spiked mace unlocked at Round 3 (Map 6)
+      const halfHeightY = Math.min(0.95, maxAllowedHalfH);
+      const margin = halfHeightY + 0.28;
+      const usableH = Math.max(0.4, wallHeight - margin * 2);
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY: wallHeight * 0.52,
+        amplitude: usableH * (0.42 + rng() * 0.12),
+        frequency: (2.3 + Math.min(2.4, (round - 1) * 0.22)) * (0.9 + rng() * 0.25),
+        phase: rng() * Math.PI * 2,
+        halfWidthS: 1.15,
+        halfHeightY,
+        protrusion: 1.25,
+      });
+    } else if (kind === 'spike_bar') {
+      // Heavy rotating spiked barrel unlocked at Round 4 (Map 5)
+      const halfHeightY = Math.min(0.78, maxAllowedHalfH * 0.92);
+      const margin = halfHeightY + 0.3;
+      const usableH = Math.max(0.4, wallHeight - margin * 2);
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY: wallHeight * 0.5,
+        amplitude: usableH * (0.36 + rng() * 0.14),
+        frequency: (1.7 + Math.min(1.9, (round - 1) * 0.2)) * (0.85 + rng() * 0.3),
+        phase: rng() * Math.PI * 2,
+        halfWidthS: 1.85,
+        halfHeightY,
+        protrusion: 1.24,
       });
     } else {
       // Piston: wider block oscillating vertically

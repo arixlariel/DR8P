@@ -2,14 +2,15 @@ import { computeBotInput } from './bots';
 import {
   BOT_NAMES,
   BOT_PALETTE,
-  DROP_GRACE_DURATION,
   DROP_IN_DURATION,
   EMOTES,
   LOCAL_PLAYER_PRESETS,
   MAX_ROUNDS,
   ROUND_CLEAR_DURATION,
   TOURNAMENT_BOT_TOTAL,
+  getDropGraceDuration,
   getMapNumber,
+  getRound0Stage,
   getRoundConfig,
 } from './constants';
 import { generateRoundObstacles } from './obstacles';
@@ -231,7 +232,7 @@ export class GameSimulation {
 
     this.phase = 'drop_in';
     this.phaseTimer = DROP_IN_DURATION;
-    this.graceTimer = DROP_GRACE_DURATION;
+    this.graceTimer = getDropGraceDuration(cfg.speed);
   }
 
   private beginRoundTransition(nextRound: number): void {
@@ -587,6 +588,7 @@ export class GameSimulation {
       phase: this.phase,
       round: this.round,
       mapNumber,
+      round0Stage: getRound0Stage(this.round),
       wallHeight: this.wallHeight,
       targetWallHeight: this.targetWallHeight,
       speed: this.speed,

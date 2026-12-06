@@ -83,10 +83,11 @@ describe('GameSimulation DR8P Mechanics', () => {
     expect(bot.s).not.toBe(initialBotS);
   });
 
-  it('ends the match in a tie when multiple players finish Round 0', () => {
+  it('runs 3 tiebreaker stages in Round 0 and ends in a tie after stage 3', () => {
     const sim = new GameSimulation(false);
-    sim.startGame('local', { localPlayerCount: 2, localFillBots: false });
-    sim.round = 9; // mapNumber = 0
+    sim.startGame('local', { localPlayerCount: 2, localFillBots: false, startMapNumber: 0 });
+    expect(sim.round).toBe(9);
+    expect(sim.getSnapshot().round0Stage).toBe(1);
 
     const p1 = sim.runners.find((r) => r.id === 'p1')!;
     const p2 = sim.runners.find((r) => r.id === 'p2')!;
@@ -97,6 +98,17 @@ describe('GameSimulation DR8P Mechanics', () => {
     p2.y = 6;
     p2.lapProgress = getTrackLength(0) - 5;
 
+    // Stage 1 of Round 0 transitions to round_clear (not game_over)
+    sim.step(1 / 120, [
+      { id: 'p1', hold: false },
+      { id: 'p2', hold: false },
+    ]);
+    expect(sim.phase).toBe('round_clear');
+
+    // Stage 3 (round = 11) finishes the match in a tie
+    sim.round = 11;
+    sim.phase = 'racing';
+    p1.lapProgress = getTrackLength(0) + 1;
     sim.step(1 / 120, [
       { id: 'p1', hold: false },
       { id: 'p2', hold: false },
@@ -105,6 +117,7 @@ describe('GameSimulation DR8P Mechanics', () => {
     const snap = sim.getSnapshot();
     expect(snap.phase).toBe('game_over');
     expect(snap.mapNumber).toBe(0);
+    expect(snap.round0Stage).toBe(3);
     expect(snap.isTie).toBe(true);
     expect(snap.tieNames).toEqual(['J1', 'J2']);
   });
