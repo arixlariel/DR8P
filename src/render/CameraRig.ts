@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DROP_IN_DURATION } from '../core/constants';
 import { sampleTrack, wrapS } from '../core/track';
 import type { GamePhase } from '../core/types';
 
@@ -7,6 +8,8 @@ export class CameraRig {
   private readonly lookAtPos = new THREE.Vector3(50, 6, 0);
   private shakeIntensity = 0;
   private initialized = false;
+  private prevPhase: GamePhase = 'menu';
+  private phaseElapsed = 1;
 
   public triggerShake(amount: number): void {
     this.shakeIntensity = Math.min(1.2, this.shakeIntensity + amount);
@@ -19,8 +22,22 @@ export class CameraRig {
     wallHeight: number,
     speed: number,
     dt: number,
-    elapsed: number
+    elapsed: number,
+    phaseTimer = 0
   ): void {
+    if (phase !== this.prevPhase) {
+      if (this.prevPhase === 'menu' && phase === 'drop_in') {
+        this.phaseElapsed = 0;
+      } else if (phase === 'menu') {
+        this.phaseElapsed = 0;
+      } else {
+        this.phaseElapsed = 1;
+      }
+      this.prevPhase = phase;
+    } else {
+      this.phaseElapsed = Math.min(1, this.phaseElapsed + dt * 1.15);
+    }
+
     const targetPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
 
@@ -33,24 +50,38 @@ export class CameraRig {
       const sample = sampleTrack(pelotonS);
       const aheadSample = sampleTrack(wrapS(pelotonS + 14));
 
-      const portraitScale = camera.aspect < 1 ? 0.9 : 1;
-      const outDist = (phase === 'drop_in' ? 23 : phase === 'round_clear' ? 25 : 19.5) * portraitScale;
-      const backDist = phase === 'drop_in' ? 14 : 11.5;
-      const upY =
-        phase === 'drop_in'
-          ? wallHeight + 16
-          : phase === 'round_clear'
-            ? wallHeight + 13
-            : Math.max(wallHeight * 0.68, 5.2) + 3.2;
+      const portraitScale = camera.aspect < 1 ? 1.04 : 1;
+      const racingOut = 19.5;
+      const racingBack = 11.5;
+      const racingUpY = Math.max(wallHeight * 0.68, 5.2) + 3.2;
+      const racingLookY = Math.max(wallHeight * 0.5, 1.8);
+
+      let rawOut = racingOut;
+      let rawBack = racingBack;
+      let upY = racingUpY;
+      let lookY = racingLookY;
+
+      if (phase === 'drop_in') {
+        const t = 1 - Math.max(0, Math.min(1, phaseTimer / DROP_IN_DURATION));
+        const ease = t * t * (3 - 2 * t);
+        rawOut = 23.5 + (racingOut - 23.5) * ease;
+        rawBack = 14.0 + (racingBack - 14.0) * ease;
+        upY = wallHeight + 14.5 + (racingUpY - (wallHeight + 14.5)) * ease;
+        lookY = wallHeight * 0.82 + (racingLookY - wallHeight * 0.82) * ease;
+      } else if (phase === 'round_clear') {
+        rawOut = 23.5;
+        rawBack = 13.5;
+        upY = wallHeight + 13;
+        lookY = Math.max(wallHeight * 0.65, 2.2);
+      }
+
+      const outDist = rawOut * portraitScale;
 
       targetPos.set(
-        sample.x + sample.nx * outDist - sample.tx * backDist,
+        sample.x + sample.nx * outDist - sample.tx * rawBack,
         upY,
-        sample.z + sample.nz * outDist - sample.tz * backDist
+        sample.z + sample.nz * outDist - sample.tz * rawBack
       );
-
-      const lookY =
-        phase === 'drop_in' ? wallHeight * 0.85 : Math.max(wallHeight * 0.5, 1.8);
 
       targetLook.set(
         aheadSample.x + aheadSample.nx * 1.4,
@@ -64,15 +95,18 @@ export class CameraRig {
       this.lookAtPos.copy(targetLook);
       this.initialized = true;
     } else {
-      const posSmooth = 1 - Math.exp(-dt * (phase === 'menu' ? 3 : 7.5));
-      const lookSmooth = 1 - Math.exp(-dt * (phase === 'menu' ? 3 : 9.5));
+      const swoopRamp = 0.42 + 0.58 * (this.phaseElapsed * this.phaseElapsed * (3 - 2 * this.phaseElapsed));
+      const basePosRate = phase === 'menu' ? 2.6 : 7.5 * swoopRamp;
+      const baseLookRate = phase === 'menu' ? 2.8 : 9.5 * swoopRamp;
+      const posSmooth = 1 - Math.exp(-dt * basePosRate);
+      const lookSmooth = 1 - Math.exp(-dt * baseLookRate);
       this.pos.lerp(targetPos, posSmooth);
       this.lookAtPos.lerp(targetLook, lookSmooth);
     }
 
-    // Subtle speed FOV kick + portrait aspect framing boost
-    const portraitBoost = camera.aspect < 1 ? Math.min(18, (1 - camera.aspect) * 28) : 0;
-    const baseFov = phase === 'menu' ? 50 : Math.min(70, 56 + Math.max(0, speed - 24) * 0.55);
+    // Subtle speed FOV kick + gentle portrait aspect framing boost (avoids fisheye on mobile)
+    const portraitBoost = camera.aspect < 1 ? Math.min(10, (1 - camera.aspect) * 16) : 0;
+    const baseFov = phase === 'menu' ? 50 : Math.min(68, 56 + Math.max(0, speed - 24) * 0.5);
     const targetFov = baseFov + portraitBoost;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();

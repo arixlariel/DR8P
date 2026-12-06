@@ -14,6 +14,8 @@ export class ObstacleVisuals {
   public readonly group = new THREE.Group();
   private entries: ObstacleMeshEntry[] = [];
   private currentKey = '';
+  private spawnProgress = 1;
+  private lastSimTime = 0;
 
   private readonly railMat = new THREE.MeshStandardMaterial({
     color: 0x2b2d42,
@@ -50,6 +52,7 @@ export class ObstacleVisuals {
   public rebuild(obstacles: ObstacleDef[], wallHeight: number, roundKey: string): void {
     if (this.currentKey === roundKey) return;
     this.currentKey = roundKey;
+    this.spawnProgress = 0;
 
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
@@ -132,6 +135,7 @@ export class ObstacleVisuals {
         mover.add(bar);
       }
 
+      root.scale.setScalar(0.01);
       root.add(mover);
       this.group.add(root);
       this.entries.push({ root, mover, spinner, def: obs });
@@ -139,7 +143,19 @@ export class ObstacleVisuals {
   }
 
   public update(simTime: number): void {
+    const dt = Math.max(0, Math.min(0.05, simTime - this.lastSimTime));
+    this.lastSimTime = simTime;
+    if (this.spawnProgress < 1) {
+      this.spawnProgress = Math.min(1, this.spawnProgress + dt * 2.4);
+    }
+    const t = this.spawnProgress;
+    // Smooth easeOutBack for obstacle pop-in
+    const c1 = 1.4;
+    const c3 = c1 + 1;
+    const scale = t >= 1 ? 1 : Math.max(0.01, 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2));
+
     for (const entry of this.entries) {
+      entry.root.scale.setScalar(scale);
       entry.mover.position.y = evaluateObstacleY(entry.def, simTime);
       if (entry.spinner) {
         entry.spinner.rotation.z = simTime * 9.5;

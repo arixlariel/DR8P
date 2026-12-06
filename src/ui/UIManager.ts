@@ -38,7 +38,6 @@ export class UIManager {
   private readonly menuScreen = document.getElementById('menu-screen')!;
   private readonly recWins = document.getElementById('rec-wins')!;
   private readonly recBestRound = document.getElementById('rec-best-round')!;
-  private readonly localModeSub = document.getElementById('local-mode-sub')!;
   private readonly localSetup = document.getElementById('local-setup')!;
   private readonly localKeyTest = document.getElementById('local-key-test')!;
   private readonly toggleLocalBots = document.getElementById('toggle-local-bots') as HTMLInputElement;
@@ -59,6 +58,7 @@ export class UIManager {
   private selectedLocalCount = 2;
   private lastMode: GameMode = 'tournament';
   private calloutTimeout: number | null = null;
+  private endScreenTimeout: number | null = null;
   private lastPhase = '';
   private renderedTouchPadCount = 0;
   private readonly touchMode = isTouchDevice();
@@ -72,7 +72,6 @@ export class UIManager {
     if (this.touchMode) {
       document.documentElement.classList.add('is-touch');
       this.btnPlayAgain.textContent = 'Jugar de Nuevo';
-      this.localModeSub.textContent = '2 a 6 jugadores en pantalla táctil';
     }
     this.bindEvents();
     this.renderLocalKeyTest();
@@ -339,7 +338,14 @@ export class UIManager {
     this.hudTop.classList.toggle('hidden', isMenu);
     this.emoteFeed.classList.toggle('hidden', isMenu);
     this.hudBottom.classList.toggle('hidden', isMenu || isGameOver);
-    this.endScreen.classList.toggle('hidden', !isGameOver);
+
+    if (!isGameOver) {
+      if (this.endScreenTimeout !== null) {
+        window.clearTimeout(this.endScreenTimeout);
+        this.endScreenTimeout = null;
+      }
+      this.endScreen.classList.add('hidden');
+    }
 
     if (isMenu && this.emoteFeed.children.length > 0) {
       this.emoteFeed.innerHTML = '';
@@ -347,9 +353,17 @@ export class UIManager {
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
-        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.round}`, 1350);
+        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.round}`, 1400);
       } else if (snap.phase === 'round_clear') {
-        this.showCallout(`¡RONDA ${snap.round} SUPERADA!`, 1250);
+        this.showCallout(`¡RONDA ${snap.round} SUPERADA!`, 1350);
+      } else if (snap.phase === 'game_over') {
+        if (this.endScreenTimeout !== null) {
+          window.clearTimeout(this.endScreenTimeout);
+        }
+        this.endScreenTimeout = window.setTimeout(() => {
+          this.endScreen.classList.remove('hidden');
+          this.endScreenTimeout = null;
+        }, 360);
       }
       this.lastPhase = snap.phase;
     }

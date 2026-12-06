@@ -68,6 +68,19 @@ body {
     max(14px, env(safe-area-inset-left));
   pointer-events: auto;
   flex-wrap: wrap;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.32s ease;
+}
+
+.hud-top.hidden {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-14px);
 }
 
 .hud-brand {
@@ -102,7 +115,8 @@ body {
 }
 
 .hud-round {
-  min-width: 82px;
+  width: 82px;
+  flex-shrink: 0;
   align-items: center;
   text-align: center;
   gap: 1px;
@@ -110,7 +124,8 @@ body {
 
 .hud-dist,
 .hud-players {
-  min-width: 146px;
+  width: 164px;
+  flex-shrink: 0;
 }
 
 .hud-pill-head {
@@ -135,6 +150,7 @@ body {
   color: #ffffff;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .lap-bar-track,
@@ -192,11 +208,11 @@ body {
   background: rgba(255, 77, 109, 0.85);
 }
 
-/* Top-left Menu Audio Corner */
+/* Top-right Menu Audio Corner */
 .menu-audio-corner {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
   z-index: 25;
   pointer-events: auto;
 }
@@ -409,7 +425,7 @@ input[type='range']:focus-visible {
   position: fixed;
   top: 21%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(1);
   padding: 10px 26px;
   border-radius: 999px;
   font-family: 'Fredoka', system-ui, sans-serif;
@@ -420,9 +436,19 @@ input[type='range']:focus-visible {
   color: #14182e;
   background: linear-gradient(135deg var(--in-oklab), #ffffff, #ffd166);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
-  animation: popIn 0.26s cubic-bezier(0.2, 1.3, 0.4, 1);
   pointer-events: none;
   white-space: nowrap;
+  opacity: 1;
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 1.25, 0.36, 1),
+    visibility 0.26s ease;
+}
+
+.center-callout.hidden {
+  display: block !important;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) scale(0.84) translateY(-8px);
 }
 
 @keyframes popIn {
@@ -445,6 +471,19 @@ input[type='range']:focus-visible {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.32s ease;
+}
+
+.hud-bottom.hidden {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px);
 }
 
 .hud-bottom-left {
@@ -596,6 +635,16 @@ kbd {
   padding: max(68px, env(safe-area-inset-top)) 16px 18px;
   pointer-events: auto;
   background: radial-gradient(circle at center, rgba(16, 22, 48, 0.12), rgba(10, 14, 32, 0.56));
+  opacity: 1;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.36s ease;
+}
+
+.menu-screen.hidden,
+.end-screen.hidden {
+  display: grid !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .menu-card,
@@ -612,6 +661,14 @@ kbd {
     0 26px 64px rgba(10, 14, 36, 0.5),
     0 1px 0 rgba(255, 255, 255, 0.35) inset;
   text-align: center;
+  transform: scale(1) translateY(0);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.menu-screen.hidden .menu-card,
+.end-screen.hidden .end-card {
+  transform: scale(0.94) translateY(14px);
+  opacity: 0;
 }
 
 .game-title {
@@ -988,14 +1045,14 @@ kbd {
   }
   .hud-dist,
   .hud-players {
-    min-width: 112px;
+    width: 132px;
   }
   .hud-pill {
     padding: 6px 11px;
     min-height: 50px;
   }
   .hud-round {
-    min-width: 66px;
+    width: 68px;
   }
   .audio-pill-hud input[type='range'] {
     inline-size: 62px;

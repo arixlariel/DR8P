@@ -218,6 +218,7 @@ export class GameSimulation {
     const nextCfg = getRoundConfig(nextRound);
     this.startShrinkHeight = this.wallHeight;
     this.targetWallHeight = nextCfg.wallHeight;
+    this.paletteIndex = nextCfg.paletteIndex;
     this.phase = 'round_clear';
     this.phaseTimer = ROUND_CLEAR_DURATION;
 
@@ -291,10 +292,15 @@ export class GameSimulation {
 
       for (const r of this.runners) {
         if (r.status !== 'eliminated') {
-          const coastAdvance = this.speed * 0.5 * r.speedFactor * dt;
+          const coastAdvance = this.speed * 0.52 * r.speedFactor * dt;
           r.s = wrapS(r.s + coastAdvance);
           r.distanceTraveled += coastAdvance;
-          r.y = Math.min(r.y, this.wallHeight * 0.78);
+          r.status = 'clinging';
+          r.outOffset = Math.max(0, r.outOffset - 10 * dt);
+          r.outVel = 0;
+          const targetY = this.wallHeight * 0.65;
+          r.y += (targetY - r.y) * Math.min(1, dt * 6.5);
+          r.vy = 0;
         } else if (r.elimTime < 3.0) {
           stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
         }

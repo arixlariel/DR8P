@@ -173,7 +173,8 @@ function animate(now: number): void {
     sim.wallHeight,
     sim.speed,
     frameDt,
-    totalElapsed
+    totalElapsed,
+    sim.phaseTimer
   );
 
   sound.updateArcadePulse(frameDt, sim.phase === 'racing', sim.round);

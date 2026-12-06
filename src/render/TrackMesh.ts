@@ -106,36 +106,65 @@ export class TrackMesh {
     const startSample = sampleTrack(START_S);
     const checkerTex = this.createCheckerTexture();
 
-    const pillarGeo = new THREE.BoxGeometry(1.1, 1, 1.1);
+    const pillarGeo = new THREE.BoxGeometry(0.95, 1, 0.95);
     const pillarMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.3,
+      roughness: 0.28,
+      metalness: 0.08,
     });
 
-    const bannerGeo = new THREE.BoxGeometry(1.0, 2.2, 7.6);
+    const plinthGeo = new THREE.BoxGeometry(1.45, 0.36, 1.45);
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x1d1e2c,
+      roughness: 0.35,
+      metalness: 0.25,
+    });
+
+    const bannerGeo = new THREE.BoxGeometry(0.9, 2.0, 6.8);
     const bannerMat = new THREE.MeshStandardMaterial({
       map: checkerTex,
       roughness: 0.35,
     });
 
+    const lineStripGeo = new THREE.BoxGeometry(0.95, 0.06, 5.4);
+    const lineStripMat = new THREE.MeshStandardMaterial({
+      map: checkerTex,
+      roughness: 0.4,
+    });
+
+    const pillarSpan = 2.6;
+
+    const innerPlinth = new THREE.Mesh(plinthGeo, plinthMat);
+    innerPlinth.position.set(0, 0.18, -pillarSpan);
+
+    const outerPlinth = new THREE.Mesh(plinthGeo, plinthMat);
+    outerPlinth.position.set(0, 0.18, pillarSpan);
+
     const innerPillar = new THREE.Mesh(pillarGeo, pillarMat);
-    innerPillar.position.set(0, 3.2, -3.2);
-    innerPillar.scale.y = 6.4;
+    innerPillar.position.set(0, 3.2, -pillarSpan);
+    innerPillar.scale.y = 6.2;
+    innerPillar.castShadow = true;
 
     const outerPillar = new THREE.Mesh(pillarGeo, pillarMat);
-    outerPillar.position.set(0, 3.2, 3.2);
-    outerPillar.scale.y = 6.4;
+    outerPillar.position.set(0, 3.2, pillarSpan);
+    outerPillar.scale.y = 6.2;
+    outerPillar.castShadow = true;
 
     const banner = new THREE.Mesh(bannerGeo, bannerMat);
-    banner.position.set(0, 6.2, 0);
+    banner.position.set(0, 6.1, 0);
+    banner.castShadow = true;
 
-    this.archGroup.add(innerPillar, outerPillar, banner);
+    const lineStrip = new THREE.Mesh(lineStripGeo, lineStripMat);
+    lineStrip.position.set(0, 0.03, 0);
+
+    this.archGroup.add(innerPlinth, outerPlinth, innerPillar, outerPillar, banner, lineStrip);
+    // Offset inward (-nx, -nz) so both pillars rest solidly on the track top surface
     this.archGroup.position.set(
-      startSample.x + startSample.nx * 1.4,
+      startSample.x - startSample.nx * 3.4,
       this.currentHeight,
-      startSample.z + startSample.nz * 1.4
+      startSample.z - startSample.nz * 3.4
     );
-    // Align banner perpendicular to track tangent
+    // Align banner perpendicular to track tangent (local +Z = outward normal)
     this.archGroup.rotation.y = Math.atan2(-startSample.tz, startSample.tx);
     this.group.add(this.archGroup);
   }
