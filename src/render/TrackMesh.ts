@@ -428,41 +428,73 @@ export class TrackMesh {
     strip.position.set(0, 0.04, -3.2);
     this.flagGroup.add(strip);
 
-    // Base bracket mounted cleanly near the outer edge
-    const poleZ = -0.35;
-    const bracketGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.55, 10);
+    // Bracket mounted right on the outer edge
+    const bracketGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.6, 10);
     const bracket = new THREE.Mesh(bracketGeo, this.finialMat);
-    bracket.position.set(0, 0.25, poleZ);
+    bracket.position.set(0, 0.1, 0.1);
     this.flagGroup.add(bracket);
 
-    // Upright flagpole rising above the finish line
-    const poleLen = 7.8;
+    // 45-degree angled assembly hanging outward (+Z) over the abyss
+    const angledRig = new THREE.Group();
+    angledRig.rotation.x = Math.PI * 0.25;
+    this.flagGroup.add(angledRig);
+
+    // Long flagpole extending at 45°
+    const poleLen = 11.2;
     const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, poleLen, 10);
     const pole = new THREE.Mesh(poleGeo, this.poleMat);
-    pole.position.set(0, poleLen * 0.5, poleZ);
+    pole.position.set(0, poleLen * 0.5, 0);
     pole.castShadow = true;
-    this.flagGroup.add(pole);
+    angledRig.add(pole);
 
-    const finialGeo = new THREE.SphereGeometry(0.34, 12, 10);
+    const finialGeo = new THREE.SphereGeometry(0.36, 12, 10);
     const finial = new THREE.Mesh(finialGeo, this.finialMat);
-    finial.position.set(0, poleLen, poleZ);
-    this.flagGroup.add(finial);
+    finial.position.set(0, poleLen, 0);
+    angledRig.add(finial);
 
-    // Horizontal 2:1 checkered flag banner matching the 256x128 checker texture
-    const clothWidth = 5.6;
-    const clothHeight = 2.8;
-    const segX = 24;
-    const segY = 10;
-    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, segX, segY);
-    // Shift so x=0 is attached flush to the pole and cloth trails along -X
+    // Elongated waving checkered banner hanging straight down from the tip of the 45° pole
+    const clothLen = 9.4;
+    const clothWidth = 3.2;
+    const segX = 12;
+    const segY = 24;
+    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothLen, segX, segY);
+    // Shift so x=0 is at the pole tip and cloth extends toward -X (trailing behind runners)
     clothGeo.translate(-clothWidth * 0.5, 0, 0);
+
+    // Shape the bottom edge into a natural downward-pointing banner tip
+    const posAttr = clothGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      const y = posAttr.getY(i);
+      const x = posAttr.getX(i);
+      const tFromCenter = Math.abs(x + clothWidth * 0.5) / (clothWidth * 0.5); // 0 at center, 1 at edges
+      // Taper bottom vertices downward in the center and slightly up at outer corners
+      const bottomRatio = Math.max(0, (-y - clothLen * 0.15) / (clothLen * 0.35));
+      if (bottomRatio > 0) {
+        posAttr.setY(i, y - (1 - tFromCenter) * 1.15 * bottomRatio);
+      }
+    }
+    clothGeo.computeVertexNormals();
+
     this.flagClothGeo = clothGeo;
     this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
 
+    const clothPivot = new THREE.Group();
+    clothPivot.position.set(0, poleLen - 0.3, 0);
+    // Cancel the 45° pole tilt so the banner hangs straight down under gravity
+    clothPivot.rotation.x = -Math.PI * 0.25;
+    angledRig.add(clothPivot);
+
+    // Small horizontal crossbar supporting the top edge of the hanging banner
+    const barGeo = new THREE.CylinderGeometry(0.08, 0.08, clothWidth + 0.2, 8);
+    barGeo.rotateZ(Math.PI * 0.5);
+    const bar = new THREE.Mesh(barGeo, this.poleMat);
+    bar.position.set(-clothWidth * 0.5, 0, 0);
+    clothPivot.add(bar);
+
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);
-    cloth.position.set(0, poleLen - clothHeight * 0.5 - 0.2, poleZ);
+    cloth.position.set(0, -clothLen * 0.5, 0);
     cloth.castShadow = true;
-    this.flagGroup.add(cloth);
+    clothPivot.add(cloth);
 
     // Position right at the outer edge (startSample.x, currentHeight, startSample.z)
     // Local +Z = outward normal (nx, nz), local +X = forward tangent (tx, tz)
@@ -476,19 +508,20 @@ export class TrackMesh {
     const arr = pos.array as Float32Array;
     const base = this.flagBasePositions;
     const count = pos.count;
+    const halfLen = 9.4 * 0.5;
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
-      // Distance from the pole (bx goes from 0 down to -5.6)
-      const distFromPole = Math.abs(bx);
-      const waveFactor = Math.min(1, distFromPole / 5.6);
+      // Top edge (by = +halfLen) is pinned to the crossbar; bottom edge waves freely
+      const distFromTop = Math.max(0, halfLen - by);
+      const waveFactor = Math.min(1, distFromTop / 9.4);
       const waveZ =
-        Math.sin(elapsed * 6.2 - distFromPole * 1.45 + by * 0.45) * 0.48 * waveFactor +
-        Math.cos(elapsed * 3.8 + by * 0.8) * 0.14 * waveFactor;
-      const flutterY = Math.sin(elapsed * 5.0 - distFromPole * 1.2) * 0.12 * waveFactor;
-      arr[i3 + 1] = by + flutterY;
+        Math.sin(elapsed * 5.8 - distFromTop * 1.15 + bx * 0.7) * 0.52 * waveFactor +
+        Math.cos(elapsed * 3.9 + bx * 0.9) * 0.16 * waveFactor;
+      const swayX = Math.sin(elapsed * 3.1 - distFromTop * 0.6) * 0.18 * waveFactor;
+      arr[i3] = bx + swayX;
       arr[i3 + 2] = base[i3 + 2] + waveZ;
     }
     pos.needsUpdate = true;

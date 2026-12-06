@@ -17,7 +17,7 @@ import {
   getDefaultCustomization,
   loadCustomization,
   saveCustomization,
-  unlockNextSecretColor,
+  unlockNextRound0Reward,
   type PlayerCustomization,
 } from './customization';
 import { generateRoundObstacles } from './obstacles';
@@ -588,9 +588,9 @@ export class GameSimulation {
     if (!p1 || p1.status === 'eliminated') return;
 
     this.round0RewardedThisMatch = true;
-    const res = unlockNextSecretColor();
-    if (res.newlyUnlocked) {
-      this.unlockedSecretColorLabel = res.newlyUnlocked.label;
+    const res = unlockNextRound0Reward();
+    if (res.newlyUnlockedLabel) {
+      this.unlockedSecretColorLabel = res.newlyUnlockedLabel;
     }
   }
 

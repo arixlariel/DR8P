@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RUNNER_RADIUS } from '../core/constants';
-import { CUSTOM_FLAMES, type PlayerCustomization } from '../core/customization';
+import { ALL_CUSTOM_FLAMES, type PlayerCustomization } from '../core/customization';
 import { sampleTrack } from '../core/track';
 import type { RunnerState } from '../core/types';
 
@@ -269,6 +269,16 @@ export class RunnerVisuals {
       const eyeR = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), starMat);
       eyeR.position.set(0.13, 0.25, 0.41);
       bodyGroup.add(eyeL, eyeR);
+    } else if (visorKind === 'laser') {
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.09), laserMat);
+      bar.position.set(0, 0.25, 0.42);
+      const core = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.035, 0.11),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      core.position.set(0, 0.25, 0.43);
+      bodyGroup.add(bar, core);
     } else {
       const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
       eyeL.position.set(-0.125, 0.25, 0.4);
@@ -280,12 +290,23 @@ export class RunnerVisuals {
     // Optional hat / accessory
     const hatKind = custom?.hat ?? 'none';
     if (hatKind === 'cap') {
-      const capMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
-      dome.position.set(0, 0.52, 0);
-      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.34), capMat);
-      brim.position.set(0, 0.54, 0.28);
-      bodyGroup.add(dome, brim);
+      const helmetMat = new THREE.MeshStandardMaterial({
+        color: accentColor,
+        roughness: 0.26,
+        metalness: 0.25,
+      });
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.435, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        helmetMat
+      );
+      dome.position.set(0, 0.38, 0);
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.43, 0.042, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.3, metalness: 0.4 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(0, 0.39, 0);
+      bodyGroup.add(dome, rim);
     } else if (hatKind === 'antenna') {
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 8), this.packMat);
       stem.position.set(0, 0.78, 0);
@@ -308,7 +329,7 @@ export class RunnerVisuals {
         new THREE.MeshBasicMaterial({ color: 0xffe066 })
       );
       halo.rotation.x = Math.PI / 2;
-      halo.position.set(0, 0.88, 0);
+      halo.position.set(0, 0.74, 0);
       bodyGroup.add(halo);
     }
 
@@ -346,7 +367,7 @@ export class RunnerVisuals {
     flameGroup.position.set(-0.34, -0.26, -0.16);
     flameGroup.visible = false;
 
-    const flameDef = CUSTOM_FLAMES.find((f) => f.id === custom?.flame) ?? CUSTOM_FLAMES[0];
+    const flameDef = ALL_CUSTOM_FLAMES.find((f) => f.id === custom?.flame) ?? ALL_CUSTOM_FLAMES[0];
     const flameOuterMat = custom
       ? new THREE.MeshBasicMaterial({ color: flameDef.outer })
       : this.flameMat;

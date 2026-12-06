@@ -1,6 +1,6 @@
 export type HatKind = 'none' | 'cap' | 'antenna' | 'horns' | 'halo';
-export type VisorKind = 'classic' | 'cyclops' | 'shades' | 'star';
-export type FlameKind = 'fire' | 'cyan' | 'neon' | 'gold';
+export type VisorKind = 'classic' | 'cyclops' | 'shades' | 'star' | 'laser';
+export type FlameKind = 'fire' | 'cyan' | 'neon' | 'gold' | 'plasma';
 
 export interface ColorOption {
   label: string;
@@ -40,7 +40,7 @@ export const SECRET_FLUORESCENT_COLORS: ColorOption[] = [
 
 export const CUSTOM_HATS: Array<{ id: HatKind; label: string }> = [
   { id: 'none', label: 'Ninguno' },
-  { id: 'cap', label: 'Gorra' },
+  { id: 'cap', label: 'Casco' },
   { id: 'antenna', label: 'Antena' },
   { id: 'horns', label: 'Cuernos' },
   { id: 'halo', label: 'Halo' },
@@ -53,6 +53,12 @@ export const CUSTOM_VISORS: Array<{ id: VisorKind; label: string }> = [
   { id: 'star', label: 'Estrella' },
 ];
 
+export const SECRET_VISORS: Array<{ id: VisorKind; label: string }> = [
+  { id: 'laser', label: 'Láser' },
+];
+
+export const ALL_CUSTOM_VISORS = [...CUSTOM_VISORS, ...SECRET_VISORS];
+
 export const CUSTOM_FLAMES: Array<{ id: FlameKind; label: string; outer: number; inner: number }> = [
   { id: 'fire', label: 'Fuego', outer: 0xff6b00, inner: 0xfff07c },
   { id: 'cyan', label: 'Cian', outer: 0x00bbf9, inner: 0xe0fbff },
@@ -60,8 +66,15 @@ export const CUSTOM_FLAMES: Array<{ id: FlameKind; label: string; outer: number;
   { id: 'gold', label: 'Dorada', outer: 0xf59e0b, inner: 0xffffff },
 ];
 
+export const SECRET_FLAMES: Array<{ id: FlameKind; label: string; outer: number; inner: number }> = [
+  { id: 'plasma', label: 'Plasma', outer: 0x9b5de5, inner: 0x00f5d4 },
+];
+
+export const ALL_CUSTOM_FLAMES = [...CUSTOM_FLAMES, ...SECRET_FLAMES];
+
 const CUSTOM_STORAGE_KEY = 'dr8p_custom_p1_v1';
 const SECRET_COLORS_STORAGE_KEY = 'dr8p_secret_colors_v1';
+export const MAX_ROUND0_UNLOCKS = 5;
 
 export function sanitizePlayerName(raw: string): string {
   const trimmed = raw.trim().slice(0, 14);
@@ -75,16 +88,16 @@ export function loadSecretColorUnlockCount(): number {
     if (!raw) return 0;
     const parsed = Number.parseInt(raw, 10);
     if (!Number.isFinite(parsed)) return 0;
-    return Math.max(0, Math.min(SECRET_FLUORESCENT_COLORS.length, parsed));
+    return Math.max(0, Math.min(MAX_ROUND0_UNLOCKS, parsed));
   } catch {
     return 0;
   }
 }
 
-export function unlockNextSecretColor(): { count: number; newlyUnlocked: ColorOption | null } {
+export function unlockNextRound0Reward(): { count: number; newlyUnlockedLabel: string | null } {
   const current = loadSecretColorUnlockCount();
-  if (current >= SECRET_FLUORESCENT_COLORS.length) {
-    return { count: current, newlyUnlocked: null };
+  if (current >= MAX_ROUND0_UNLOCKS) {
+    return { count: current, newlyUnlockedLabel: null };
   }
   const next = current + 1;
   try {
@@ -94,12 +107,28 @@ export function unlockNextSecretColor(): { count: number; newlyUnlocked: ColorOp
   } catch {
     // Ignore storage errors
   }
-  return { count: next, newlyUnlocked: SECRET_FLUORESCENT_COLORS[next - 1] };
+  if (next <= SECRET_FLUORESCENT_COLORS.length) {
+    return { count: next, newlyUnlockedLabel: `Color ${SECRET_FLUORESCENT_COLORS[next - 1].label}` };
+  }
+  if (next === 4) {
+    return { count: next, newlyUnlockedLabel: `Gafas ${SECRET_VISORS[0].label}` };
+  }
+  return { count: next, newlyUnlockedLabel: `Llama ${SECRET_FLAMES[0].label}` };
 }
 
 export function getUnlockedColors(unlockCount = loadSecretColorUnlockCount()): ColorOption[] {
   const clamped = Math.max(0, Math.min(SECRET_FLUORESCENT_COLORS.length, unlockCount));
   return [...CUSTOM_COLORS, ...SECRET_FLUORESCENT_COLORS.slice(0, clamped)];
+}
+
+export function getUnlockedVisors(unlockCount = loadSecretColorUnlockCount()): Array<{ id: VisorKind; label: string }> {
+  return unlockCount >= 4 ? ALL_CUSTOM_VISORS : CUSTOM_VISORS;
+}
+
+export function getUnlockedFlames(
+  unlockCount = loadSecretColorUnlockCount()
+): Array<{ id: FlameKind; label: string; outer: number; inner: number }> {
+  return unlockCount >= 5 ? ALL_CUSTOM_FLAMES : CUSTOM_FLAMES;
 }
 
 export function getDefaultCustomization(): PlayerCustomization {
@@ -122,12 +151,15 @@ export function loadCustomization(): PlayerCustomization {
     const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
     if (!raw) return def;
     const parsed = JSON.parse(raw) as Partial<PlayerCustomization>;
-    const unlockedColors = getUnlockedColors();
+    const unlockCount = loadSecretColorUnlockCount();
+    const unlockedColors = getUnlockedColors(unlockCount);
+    const unlockedVisors = getUnlockedVisors(unlockCount);
+    const unlockedFlames = getUnlockedFlames(unlockCount);
     const col = unlockedColors.find((c) => c.color === parsed.color) ?? CUSTOM_COLORS[0];
     const name = typeof parsed.name === 'string' ? sanitizePlayerName(parsed.name) : def.name;
     const hat = CUSTOM_HATS.some((h) => h.id === parsed.hat) ? (parsed.hat as HatKind) : 'none';
-    const visor = CUSTOM_VISORS.some((v) => v.id === parsed.visor) ? (parsed.visor as VisorKind) : 'classic';
-    const flame = CUSTOM_FLAMES.some((f) => f.id === parsed.flame) ? (parsed.flame as FlameKind) : 'fire';
+    const visor = unlockedVisors.some((v) => v.id === parsed.visor) ? (parsed.visor as VisorKind) : 'classic';
+    const flame = unlockedFlames.some((f) => f.id === parsed.flame) ? (parsed.flame as FlameKind) : 'fire';
     return {
       name,
       color: col.color,

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
-  CUSTOM_FLAMES,
+  ALL_CUSTOM_FLAMES,
+  ALL_CUSTOM_VISORS,
   CUSTOM_HATS,
-  CUSTOM_VISORS,
   type FlameKind,
   type HatKind,
   type PlayerCustomization,
@@ -68,6 +68,16 @@ function buildCharacterMeshes(custom: PlayerCustomization): {
     const eyeR = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), starMat);
     eyeR.position.set(0.13, 0.25, 0.41);
     root.add(eyeL, eyeR);
+  } else if (custom.visor === 'laser') {
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.09), laserMat);
+    bar.position.set(0, 0.25, 0.42);
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.035, 0.11),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    core.position.set(0, 0.25, 0.43);
+    root.add(bar, core);
   } else {
     const eyeGeo = new THREE.SphereGeometry(0.068, 12, 10);
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
@@ -79,15 +89,23 @@ function buildCharacterMeshes(custom: PlayerCustomization): {
 
   // Hat
   if (custom.hat === 'cap') {
-    const capMat = new THREE.MeshStandardMaterial({ color: custom.accentColor, roughness: 0.35 });
+    const helmetMat = new THREE.MeshStandardMaterial({
+      color: custom.accentColor,
+      roughness: 0.26,
+      metalness: 0.25,
+    });
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      capMat
+      new THREE.SphereGeometry(0.435, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      helmetMat
     );
-    dome.position.set(0, 0.52, 0);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.34), capMat);
-    brim.position.set(0, 0.54, 0.28);
-    root.add(dome, brim);
+    dome.position.set(0, 0.38, 0);
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.43, 0.042, 8, 20),
+      new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.3, metalness: 0.4 })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(0, 0.39, 0);
+    root.add(dome, rim);
   } else if (custom.hat === 'antenna') {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 8), packMat);
     stem.position.set(0, 0.78, 0);
@@ -113,7 +131,7 @@ function buildCharacterMeshes(custom: PlayerCustomization): {
       new THREE.MeshBasicMaterial({ color: 0xffe066 })
     );
     halo.rotation.x = Math.PI / 2;
-    halo.position.set(0, 0.88, 0);
+    halo.position.set(0, 0.74, 0);
     root.add(halo);
   }
 
@@ -146,7 +164,7 @@ function buildCharacterMeshes(custom: PlayerCustomization): {
   const flameGroup = new THREE.Group();
   flameGroup.position.set(0, -0.26, -0.36);
 
-  const flameDef = CUSTOM_FLAMES.find((f) => f.id === custom.flame) ?? CUSTOM_FLAMES[0];
+  const flameDef = ALL_CUSTOM_FLAMES.find((f) => f.id === custom.flame) ?? ALL_CUSTOM_FLAMES[0];
   const flameOuter = new THREE.Mesh(
     new THREE.ConeGeometry(0.16, 0.58, 12),
     new THREE.MeshBasicMaterial({ color: flameDef.outer })
@@ -328,7 +346,7 @@ export function generateOptionThumbnails(baseColor = 0x5c6b8a): CustomizationThu
   }
 
   const visors = {} as Record<VisorKind, string>;
-  for (const v of CUSTOM_VISORS) {
+  for (const v of ALL_CUSTOM_VISORS) {
     visors[v.id] = renderSnapshot(
       {
         name: 'Tú',
@@ -346,7 +364,7 @@ export function generateOptionThumbnails(baseColor = 0x5c6b8a): CustomizationThu
   }
 
   const flames = {} as Record<FlameKind, string>;
-  for (const f of CUSTOM_FLAMES) {
+  for (const f of ALL_CUSTOM_FLAMES) {
     flames[f.id] = renderSnapshot(
       {
         name: 'Tú',

@@ -1,9 +1,9 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import {
-  CUSTOM_FLAMES,
   CUSTOM_HATS,
-  CUSTOM_VISORS,
   getUnlockedColors,
+  getUnlockedFlames,
+  getUnlockedVisors,
   loadSecretColorUnlockCount,
   sanitizePlayerName,
   type PlayerCustomization,
@@ -187,8 +187,14 @@ export class UIManager {
       this.callbacks.onContinueEndless();
     });
 
+    const syncNameInputWidth = () => {
+      const len = Math.max(2, this.customNameInput.value.length);
+      this.customNameInput.style.width = `${len + 0.4}ch`;
+    };
     this.customNameInput.value = this.customization.name;
+    syncNameInputWidth();
     this.customNameInput.addEventListener('input', () => {
+      syncNameInputWidth();
       this.customization = {
         ...this.customization,
         name: sanitizePlayerName(this.customNameInput.value),
@@ -206,6 +212,7 @@ export class UIManager {
     this.customNameInput.addEventListener('blur', () => {
       const clean = sanitizePlayerName(this.customNameInput.value);
       this.customNameInput.value = clean;
+      syncNameInputWidth();
       this.customization = { ...this.customization, name: clean };
       this.callbacks.onChangeCustomization(this.customization);
     });
@@ -309,7 +316,7 @@ export class UIManager {
     );
     renderThumbOptions(
       this.customVisorsEl,
-      CUSTOM_VISORS,
+      getUnlockedVisors(),
       this.customThumbs.visors,
       this.customization.visor,
       (visor) => {
@@ -318,7 +325,7 @@ export class UIManager {
     );
     renderThumbOptions(
       this.customFlamesEl,
-      CUSTOM_FLAMES,
+      getUnlockedFlames(),
       this.customThumbs.flames,
       this.customization.flame,
       (flame) => {
@@ -539,7 +546,7 @@ export class UIManager {
         this.showCallout(label, 1350);
       } else if (snap.phase === 'game_over') {
         if (snap.unlockedSecretColorLabel) {
-          this.showTopNotice(`¡COLOR SECRETO DESBLOQUEADO: ${snap.unlockedSecretColorLabel.toUpperCase()}!`, 4200);
+          this.showTopNotice(`¡DESBLOQUEO SECRETO: ${snap.unlockedSecretColorLabel.toUpperCase()}!`, 4200);
         }
         if (this.endScreenTimeout !== null) {
           window.clearTimeout(this.endScreenTimeout);

@@ -656,7 +656,7 @@ kbd {
 
 .menu-layout {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   gap: 18px;
   width: min(920px, 100%);
@@ -684,10 +684,10 @@ kbd {
 
 .customize-side-card {
   width: min(390px, 100%);
-  padding: 20px 20px 20px;
+  padding: 16px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   text-align: left;
 }
 
@@ -1088,50 +1088,52 @@ kbd {
 }
 
 .customize-name-row {
-  position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  margin: 0 auto;
+  padding: 2px 10px;
+  border-radius: 10px;
+  border-bottom: 1.5px dashed transparent;
+  cursor: text;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.customize-name-row:hover,
+.customize-name-row:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 209, 102, 0.78);
 }
 
 .customize-side-title-input {
-  width: 100%;
+  width: 2.6ch;
+  min-width: 2.2ch;
+  max-width: 15ch;
   background: transparent;
-  border: 1.5px solid transparent;
-  border-radius: 12px;
-  padding: 4px 26px 4px 10px;
+  border: none;
+  padding: 0;
   font-family: 'Fredoka', system-ui, sans-serif;
   font-size: 1.35rem;
   font-weight: 700;
   text-align: center;
   color: #ffffff;
   outline: none;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.customize-side-title-input:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-.customize-side-title-input:focus {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: #ffd166;
 }
 
 .customize-name-edit-icon {
-  position: absolute;
-  right: 8px;
   display: inline-flex;
-  color: rgba(255, 255, 255, 0.55);
+  color: #ffd166;
+  opacity: 0;
+  transform: translateX(-3px);
   pointer-events: none;
-  transition: color 0.14s ease;
+  transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
 .customize-name-row:hover .customize-name-edit-icon,
-.customize-side-title-input:focus + .customize-name-edit-icon {
-  color: #ffd166;
+.customize-name-row:focus-within .customize-name-edit-icon {
+  opacity: 0.9;
+  transform: translateX(0);
 }
 
 .customize-preview-host {

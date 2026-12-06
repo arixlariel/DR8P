@@ -1,7 +1,45 @@
 import * as THREE from 'three';
 import { evaluateObstacleY } from '../core/obstacles';
+import { PALETTES } from '../core/palettes';
 import { sampleTrack } from '../core/track';
 import type { ObstacleDef } from '../core/types';
+
+function colorDistanceSq(a: number, b: number): number {
+  const ar = (a >> 16) & 0xff;
+  const ag = (a >> 8) & 0xff;
+  const ab = a & 0xff;
+  const br = (b >> 16) & 0xff;
+  const bg = (b >> 8) & 0xff;
+  const bb = b & 0xff;
+  const dr = ar - br;
+  const dg = ag - bg;
+  const db = ab - bb;
+  return dr * dr + dg * dg + db * db;
+}
+
+function pickContrastingColor(preferred: number, avoid: number[]): number {
+  const minAllowedSq = 115 * 115;
+  let minDistSq = Infinity;
+  for (const a of avoid) {
+    minDistSq = Math.min(minDistSq, colorDistanceSq(preferred, a));
+  }
+  if (minDistSq >= minAllowedSq) return preferred;
+
+  const candidates = [0xff1744, 0x00e5ff, 0x76ff03, 0xd500f9, 0xffea00, 0xff6d00, 0x2b2d42];
+  let best = candidates[0];
+  let bestDist = -1;
+  for (const c of candidates) {
+    let d = Infinity;
+    for (const a of avoid) {
+      d = Math.min(d, colorDistanceSq(c, a));
+    }
+    if (d > bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best;
+}
 
 interface ObstacleMeshEntry {
   root: THREE.Group;
@@ -23,9 +61,9 @@ export class ObstacleVisuals {
     metalness: 0.6,
   });
   private readonly sawMetalMat = new THREE.MeshStandardMaterial({
-    color: 0xf8f9fa,
-    roughness: 0.2,
-    metalness: 0.75,
+    color: 0x3b4252,
+    roughness: 0.25,
+    metalness: 0.72,
   });
   private readonly sawCoreMat = new THREE.MeshStandardMaterial({
     color: 0xff2a6d,
@@ -65,10 +103,27 @@ export class ObstacleVisuals {
     metalness: 0.25,
   });
 
-  public rebuild(obstacles: ObstacleDef[], wallHeight: number, roundKey: string, mapNumber = 8): void {
+  public rebuild(
+    obstacles: ObstacleDef[],
+    wallHeight: number,
+    roundKey: string,
+    mapNumber = 8,
+    paletteIndex = 0
+  ): void {
     if (this.currentKey === roundKey) return;
     this.currentKey = roundKey;
     this.spawnProgress = 0;
+
+    const pal = PALETTES[paletteIndex % PALETTES.length];
+    const avoid = [pal.topRim, pal.trackTop, pal.trackWall];
+    this.sawCoreMat.color.setHex(pickContrastingColor(0xff2a6d, avoid));
+    this.pistonMat.color.setHex(pickContrastingColor(0xffbe0b, avoid));
+    this.bumperMat.color.setHex(pickContrastingColor(0xff4d6d, avoid));
+    const laserHex = pickContrastingColor(0x00f5d4, avoid);
+    this.laserMat.color.setHex(laserHex);
+    this.laserMat.emissive.setHex(laserHex);
+    this.maceMat.color.setHex(pickContrastingColor(0x9b5de5, avoid));
+    this.spikeBarMat.color.setHex(pickContrastingColor(0xff7b00, avoid));
 
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);

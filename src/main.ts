@@ -164,7 +164,7 @@ function animate(now: number): void {
   const obsKey = `${sim.phase === 'menu' ? 'menu' : 'game'}_${sim.round}_${sim.obstacles.length}`;
   if (obsKey !== lastObstacleRoundKey) {
     lastObstacleRoundKey = obsKey;
-    obstacleVisuals.rebuild(sim.obstacles, sim.targetWallHeight, obsKey, mapNumber);
+    obstacleVisuals.rebuild(sim.obstacles, sim.targetWallHeight, obsKey, mapNumber, sim.paletteIndex);
   }
 
   input.setGameplayActive(sim.phase === 'drop_in' || sim.phase === 'racing');

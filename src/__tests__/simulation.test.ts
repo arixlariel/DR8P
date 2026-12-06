@@ -203,12 +203,16 @@ describe('GameSimulation DR8P Mechanics', () => {
       const second = completeRound0();
       const third = completeRound0();
       const fourth = completeRound0();
+      const fifth = completeRound0();
+      const sixth = completeRound0();
 
-      expect(first).toBeTruthy();
-      expect(second).toBeTruthy();
-      expect(third).toBeTruthy();
+      expect(first).toContain('Flúor');
+      expect(second).toContain('Flúor');
+      expect(third).toContain('Flúor');
       expect(new Set([first, second, third]).size).toBe(3);
-      expect(fourth).toBeNull();
+      expect(fourth).toBe('Gafas Láser');
+      expect(fifth).toBe('Llama Plasma');
+      expect(sixth).toBeNull();
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
         configurable: true,
