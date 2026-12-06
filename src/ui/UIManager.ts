@@ -3,7 +3,7 @@ import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
 import { isTouchDevice, type InputManager } from '../input/InputManager';
 
 export interface UICallbacks {
-  onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean) => void;
+  onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean, startMapNumber: number) => void;
   onContinueEndless: () => void;
   onBackToMenu: () => void;
   onToggleMute: () => boolean;
@@ -15,7 +15,17 @@ const ICON_SPEAKER_HIGH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 const ICON_SPEAKER_LOW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 const ICON_SPEAKER_MUTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M21 9l-6 6m0-6l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
-const ICON_CROWN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 15l2-8 6 4 6-4 2 8H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const STYLED_ROUND_HTML: Record<number, string> = {
+  8: 'och<span class="drp-num">8</span>',
+  7: 'sie<span class="drp-num">7</span>e',
+  6: 'sei<span class="drp-num">6</span>',
+  5: 'cin<span class="drp-num">5</span>o',
+  4: 'cuat<span class="drp-num">4</span>o',
+  3: 'tr<span class="drp-num">3</span>s',
+  2: 'do<span class="drp-num">2</span>',
+  1: '<span class="drp-num">1</span>no',
+  0: 'zer<span class="drp-num">0</span>',
+};
 
 export class UIManager {
   private readonly hudTop = document.getElementById('hud-top')!;
@@ -49,13 +59,15 @@ export class UIManager {
   private readonly endIcon = document.getElementById('end-icon')!;
   private readonly endTitle = document.getElementById('end-title')!;
   private readonly endSubtitle = document.getElementById('end-subtitle')!;
-  private readonly endRound = document.getElementById('end-round')!;
   private readonly endDistance = document.getElementById('end-distance')!;
+  private readonly endAlive = document.getElementById('end-alive')!;
+  private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
   private readonly btnContinueEndless = document.getElementById('btn-continue-endless')!;
   private readonly btnPlayAgain = document.getElementById('btn-play-again')!;
   private readonly btnEndMenu = document.getElementById('btn-end-menu')!;
 
   private selectedLocalCount = 2;
+  private debugStartMap = 8;
   private lastMode: GameMode = 'tournament';
   private calloutTimeout: number | null = null;
   private endScreenTimeout: number | null = null;
@@ -82,7 +94,12 @@ export class UIManager {
   private bindEvents(): void {
     document.getElementById('btn-mode-tournament')!.addEventListener('click', () => {
       this.lastMode = 'tournament';
-      this.callbacks.onStartGame('tournament', this.selectedLocalCount, this.toggleLocalBots.checked);
+      this.callbacks.onStartGame('tournament', this.selectedLocalCount, this.toggleLocalBots.checked, this.debugStartMap);
+    });
+
+    this.btnDebugRound.addEventListener('click', () => {
+      this.debugStartMap = this.debugStartMap <= 0 ? 8 : this.debugStartMap - 1;
+      this.btnDebugRound.textContent = `Debug Ronda: ${this.debugStartMap}`;
     });
 
     document.getElementById('btn-mode-local')!.addEventListener('click', () => {
@@ -104,7 +121,7 @@ export class UIManager {
 
     document.getElementById('btn-start-local')!.addEventListener('click', () => {
       this.lastMode = 'local';
-      this.callbacks.onStartGame('local', this.selectedLocalCount, this.toggleLocalBots.checked);
+      this.callbacks.onStartGame('local', this.selectedLocalCount, this.toggleLocalBots.checked, this.debugStartMap);
     });
 
     const handleMuteToggle = (e: Event) => {
@@ -136,7 +153,8 @@ export class UIManager {
       this.callbacks.onStartGame(
         this.lastMode,
         this.selectedLocalCount,
-        this.toggleLocalBots.checked
+        this.toggleLocalBots.checked,
+        this.debugStartMap
       );
     });
 
@@ -150,7 +168,8 @@ export class UIManager {
         this.callbacks.onStartGame(
           this.lastMode,
           this.selectedLocalCount,
-          this.toggleLocalBots.checked
+          this.toggleLocalBots.checked,
+          this.debugStartMap
         );
       }
     });
@@ -408,7 +427,7 @@ export class UIManager {
         (snap.mode === 'tournament' || snap.mode === 'local');
       this.endIcon.classList.toggle('hidden', !won);
       if (won) {
-        this.endIcon.innerHTML = ICON_CROWN;
+        this.endIcon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 14l2-7 5 3.5L17 7l2 7H5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       }
 
       this.endTitle.classList.remove('is-drp');
@@ -424,7 +443,7 @@ export class UIManager {
           this.endSubtitle.classList.remove('hidden');
         } else {
           this.endTitle.classList.add('is-drp');
-          this.endTitle.innerHTML = `dr<span class="drp-num">${snap.mapNumber}</span>p`;
+          this.endTitle.innerHTML = STYLED_ROUND_HTML[snap.mapNumber] ?? String(snap.mapNumber);
           this.endSubtitle.classList.add('hidden');
         }
       } else if (won) {
@@ -433,12 +452,12 @@ export class UIManager {
         this.endSubtitle.classList.remove('hidden');
       } else {
         this.endTitle.classList.add('is-drp');
-        this.endTitle.innerHTML = `dr<span class="drp-num">${snap.mapNumber}</span>p`;
+        this.endTitle.innerHTML = STYLED_ROUND_HTML[snap.mapNumber] ?? String(snap.mapNumber);
         this.endSubtitle.classList.add('hidden');
       }
 
-      this.endRound.textContent = String(snap.mapNumber);
       this.endDistance.textContent = `${Math.floor(snap.totalDistance)}m`;
+      this.endAlive.textContent = `${snap.aliveCount} / ${snap.totalCount}`;
 
       const showEndless =
         snap.mode === 'tournament' &&

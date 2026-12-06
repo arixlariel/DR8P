@@ -10,6 +10,11 @@ export class CameraRig {
   private initialized = false;
   private prevPhase: GamePhase = 'menu';
   private phaseElapsed = 1;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly rayDir = new THREE.Vector3();
+  private readonly runnerAnchor = new THREE.Vector3();
+  private readonly probePos = new THREE.Vector3();
+  private occlusionBoost = 0;
 
   public triggerShake(amount: number): void {
     this.shakeIntensity = Math.min(1.2, this.shakeIntensity + amount);
@@ -24,7 +29,8 @@ export class CameraRig {
     dt: number,
     elapsed: number,
     phaseTimer = 0,
-    mapNumber = 8
+    mapNumber = 8,
+    occluderMesh?: THREE.Object3D
   ): void {
     if (phase !== this.prevPhase) {
       if (this.prevPhase === 'menu' && phase === 'drop_in') {
@@ -55,7 +61,7 @@ export class CameraRig {
       const portraitScale = camera.aspect < 1 ? 1.04 : 1;
       const racingOut = 19.5;
       const racingBack = 11.5;
-      const racingUpY = Math.max(wallHeight * 0.68, 5.2) + 3.2;
+      const racingUpY = Math.max(wallHeight * 0.72, 5.5) + 4.2;
       const racingLookY = Math.max(wallHeight * 0.5, 1.8);
 
       let rawOut = racingOut;
@@ -84,6 +90,37 @@ export class CameraRig {
         upY,
         sample.z + sample.nz * outDist - sample.tz * rawBack
       );
+
+      // Prevent the cake mesh from occluding the runners on tight inner curves (e.g. map 6, 8, 4)
+      let neededBoost = 0;
+      if (occluderMesh) {
+        occluderMesh.updateMatrixWorld();
+        this.runnerAnchor.set(
+          sample.x + sample.nx * 1.15,
+          Math.max(1.5, wallHeight * 0.55),
+          sample.z + sample.nz * 1.15
+        );
+        for (const extraY of [0, 8, 16, 24, 32]) {
+          this.probePos.set(targetPos.x, targetPos.y + extraY, targetPos.z);
+          this.rayDir.subVectors(this.probePos, this.runnerAnchor);
+          const dist = this.rayDir.length();
+          if (dist < 0.1) break;
+          this.rayDir.divideScalar(dist);
+          this.raycaster.set(this.runnerAnchor, this.rayDir);
+          this.raycaster.near = 0.2;
+          this.raycaster.far = dist - 0.4;
+          const hits = this.raycaster.intersectObject(occluderMesh, false);
+          if (hits.length === 0) {
+            neededBoost = extraY;
+            break;
+          }
+          neededBoost = 34;
+        }
+      }
+
+      const boostRate = neededBoost > this.occlusionBoost ? 14 : 4.2;
+      this.occlusionBoost += (neededBoost - this.occlusionBoost) * (1 - Math.exp(-dt * boostRate));
+      targetPos.y += this.occlusionBoost;
 
       targetLook.set(
         aheadSample.x + aheadSample.nx * 1.4,

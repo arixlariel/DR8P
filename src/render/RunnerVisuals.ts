@@ -262,6 +262,7 @@ export class RunnerVisuals {
     const emoteMat = new THREE.SpriteMaterial({
       transparent: true,
       depthTest: false,
+      toneMapped: false,
     });
     const emoteSprite = new THREE.Sprite(emoteMat);
     emoteSprite.visible = false;
@@ -307,6 +308,7 @@ export class RunnerVisuals {
     ctx.fillText(emoji, 128, 136);
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
@@ -337,10 +339,11 @@ export class RunnerVisuals {
     ctx.fillText(label, 160, 64);
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false });
     const sprite = new THREE.Sprite(mat);
     sprite.scale.set(2.2, 1.0, 1);
     sprite.renderOrder = 20;

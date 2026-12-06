@@ -102,7 +102,7 @@ export class GameSimulation {
 
   public startGame(
     mode: GameMode,
-    options?: { localPlayerCount?: number; localFillBots?: boolean }
+    options?: { localPlayerCount?: number; localFillBots?: boolean; startMapNumber?: number }
   ): void {
     this.mode = mode;
     if (options?.localPlayerCount !== undefined) {
@@ -112,7 +112,12 @@ export class GameSimulation {
       this.localFillBots = options.localFillBots;
     }
 
-    this.round = 1;
+    const startRound =
+      options?.startMapNumber !== undefined
+        ? Math.max(1, Math.min(MAX_ROUNDS, 9 - Math.max(0, Math.min(8, options.startMapNumber))))
+        : 1;
+
+    this.round = startRound;
     this.endlessAfterWin = false;
     this.winnerName = null;
     this.winnerColor = null;
@@ -123,7 +128,7 @@ export class GameSimulation {
     this.simTime = 0;
     this.botEmoteGlobalCooldown = 1.0;
 
-    const cfg = getRoundConfig(1);
+    const cfg = getRoundConfig(startRound);
     this.wallHeight = cfg.wallHeight;
     this.targetWallHeight = cfg.wallHeight;
     this.startShrinkHeight = cfg.wallHeight;
@@ -148,7 +153,7 @@ export class GameSimulation {
       }
     }
 
-    this.beginDropInForRound(1);
+    this.beginDropInForRound(startRound);
   }
 
   public continueEndless(): void {

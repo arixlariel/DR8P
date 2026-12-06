@@ -36,9 +36,9 @@ let lastObstacleRoundKey = '';
 
 const ui = new UIManager(
   {
-    onStartGame: (mode, localCount, localFillBots) => {
+    onStartGame: (mode, localCount, localFillBots, startMapNumber) => {
       sound.unlock();
-      sim.startGame(mode, { localPlayerCount: localCount, localFillBots });
+      sim.startGame(mode, { localPlayerCount: localCount, localFillBots, startMapNumber });
       input.setGameplayActive(true);
     },
     onContinueEndless: () => {
@@ -180,7 +180,8 @@ function animate(now: number): void {
     frameDt,
     totalElapsed,
     sim.phaseTimer,
-    mapNumber
+    mapNumber,
+    trackMesh.getBodyMesh()
   );
 
   sound.updateArcadePulse(frameDt, sim.phase === 'racing', sim.round);

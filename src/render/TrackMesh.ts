@@ -505,6 +505,10 @@ export class TrackMesh {
     this.topDecorGroup.position.y = height;
   }
 
+  public getBodyMesh(): THREE.Mesh {
+    return this.bodyMesh;
+  }
+
   public update(dt: number, wallHeight: number, elapsed = 0): void {
     this.setWallHeight(wallHeight);
     this.animateFlag(elapsed);
