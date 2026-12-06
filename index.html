@@ -206,71 +206,95 @@
               </span>
             </button>
 
-            <button id="btn-mode-local" type="button" class="mode-btn mode-btn-local">
-              <span class="stat-icon-badge mode-medallion badge-sky" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M5 15h14a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 15zm5.5 0V9.5m6 5.5v-1.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                  <circle
-                    cx="10.5"
-                    cy="6.5"
-                    r="2.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                  />
-                </svg>
-              </span>
-              <span class="mode-meta">
-                <strong>Multijugador</strong>
-                <small id="local-mode-sub">Competid por la victoria!</small>
-              </span>
-              <span class="mode-arrow" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M9 6l6 6-6 6"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </span>
-            </button>
-          </section>
+            <div id="mode-local-shell" class="mode-local-shell">
+              <button
+                id="btn-mode-local"
+                type="button"
+                class="mode-btn mode-btn-local"
+                aria-expanded="false"
+                aria-controls="local-setup"
+              >
+                <span class="stat-icon-badge mode-medallion badge-sky" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path
+                      d="M5 15h14a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 15zm5.5 0V9.5m6 5.5v-1.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                    <circle
+                      cx="10.5"
+                      cy="6.5"
+                      r="2.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                    />
+                  </svg>
+                </span>
+                <span class="mode-meta">
+                  <strong>Multijugador</strong>
+                  <small id="local-mode-sub">Competid por la victoria!</small>
+                </span>
+                <span class="mode-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path
+                      d="M9 6l6 6-6 6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+              </button>
 
-          <!-- Local 2-6P Setup Drawer -->
-          <section id="local-setup" class="local-setup hidden" aria-label="Configuración multijugador">
-            <div class="local-setup-head">
-              <div>
-                <span class="local-setup-label">Jugadores</span>
-                <div class="player-count-pills" id="player-count-pills">
-                  <button type="button" class="count-pill active" data-count="2">2P</button>
-                  <button type="button" class="count-pill" data-count="3">3P</button>
-                  <button type="button" class="count-pill" data-count="4">4P</button>
-                  <button type="button" class="count-pill" data-count="5">5P</button>
-                  <button type="button" class="count-pill" data-count="6">6P</button>
+              <!-- Local 2-8P Unfolding Setup Drawer -->
+              <section id="local-setup" class="local-setup" aria-label="Configuración multijugador" aria-hidden="true">
+                <div class="local-setup-inner">
+                  <div class="local-setup-body">
+                    <div class="local-setup-head">
+                      <div class="local-count-group">
+                        <span class="local-setup-label">Jugadores</span>
+                        <div class="player-stepper" role="group" aria-label="Número de jugadores">
+                          <button
+                            id="btn-local-minus"
+                            type="button"
+                            class="stepper-btn stepper-minus"
+                            aria-label="Quitar jugador"
+                            disabled
+                          >−</button>
+                          <span id="local-player-count" class="stepper-value" aria-live="polite">2</span>
+                          <button
+                            id="btn-local-plus"
+                            type="button"
+                            class="stepper-btn stepper-plus"
+                            aria-label="Añadir jugador"
+                          >+</button>
+                        </div>
+                      </div>
+
+                      <label class="bots-switch">
+                        <input id="toggle-local-bots" type="checkbox" checked />
+                        <span class="bots-switch-track" aria-hidden="true">
+                          <span class="bots-switch-thumb"></span>
+                        </span>
+                        <span class="bots-switch-text">Con Bots</span>
+                      </label>
+                    </div>
+
+                    <div id="local-key-test" class="local-key-test"></div>
+
+                    <button id="btn-start-local" type="button" class="cta-btn local-start-cta">
+                      ¡EMPEZAR!
+                    </button>
+                  </div>
                 </div>
-              </div>
-
-              <label class="bots-toggle">
-                <input id="toggle-local-bots" type="checkbox" checked />
-                <span>Con Bots</span>
-              </label>
+              </section>
             </div>
-
-            <div id="local-key-test" class="local-key-test"></div>
-
-            <button id="btn-start-local" type="button" class="cta-btn">
-              ¡EMPEZAR!
-            </button>
           </section>
 
           <div class="debug-round-bar">

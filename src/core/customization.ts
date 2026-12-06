@@ -347,7 +347,21 @@ export function loadCustomization(): PlayerCustomization {
 export function saveCustomization(c: PlayerCustomization): void {
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(c));
+      const col = getColorOptionByColor(c.color);
+      const normalized: PlayerCustomization = {
+        name: sanitizePlayerName(c.name),
+        color: col.color,
+        accentColor: col.accentColor,
+        cssColor: col.cssColor,
+        fluorescent: Boolean(col.fluorescent),
+        skinPattern: col.pattern,
+        patternColor: col.patternColor,
+        noseColor: col.noseColor,
+        hat: c.hat,
+        visor: c.visor,
+        flame: c.flame,
+      };
+      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(normalized));
     }
   } catch {
     // Ignore storage errors

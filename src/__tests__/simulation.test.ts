@@ -1,25 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import { LOCAL_PLAYER_PRESETS } from '../core/constants';
 import {
   ALL_CUSTOM_COLORS,
   ALL_CUSTOM_FLAMES,
   CUSTOM_VISORS,
   getDefaultCustomization,
   loadCustomization,
+  saveCustomization,
 } from '../core/customization';
 import { GameSimulation } from '../core/simulation';
 import { TRACK_LENGTH, getTrackLength } from '../core/track';
 
 describe('GameSimulation DR8P Mechanics', () => {
-  it('tracks bestRound as decreasing map number (8 -> 0) for J1 and ignores J2-J6 in Local when J1 is eliminated', () => {
+  it('tracks bestRound as decreasing map number (8 -> 0) for P1 and ignores P2-P8 in Local when P1 is eliminated', () => {
     const sim = new GameSimulation(false);
     sim.startGame('local', { localPlayerCount: 2, localFillBots: false });
     expect(sim.highScores.bestRound).toBe(8);
 
     const p1 = sim.runners.find((r) => r.id === 'p1')!;
     const p2 = sim.runners.find((r) => r.id === 'p2')!;
-    expect(p1.name).toBe('J1');
+    expect(p1.name).toBe('P1');
 
-    // Eliminate J1 in Round 1 (map 8) while J2 survives and finishes the lap
+    // Eliminate P1 in Round 1 (map 8) while P2 survives and finishes the lap
     p1.status = 'eliminated';
     p2.status = 'clinging';
     p2.y = 6;
@@ -32,7 +34,7 @@ describe('GameSimulation DR8P Mechanics', () => {
     ]);
 
     expect(sim.phase).toBe('game_over');
-    expect(sim.winnerName).toBe('J2');
+    expect(sim.winnerName).toBe('P2');
     expect(sim.highScores.bestRound).toBe(8);
   });
 
@@ -126,7 +128,7 @@ describe('GameSimulation DR8P Mechanics', () => {
     expect(snap.mapNumber).toBe(0);
     expect(snap.round0Stage).toBe(3);
     expect(snap.isTie).toBe(true);
-    expect(snap.tieNames).toEqual(['J1', 'J2']);
+    expect(snap.tieNames).toEqual(['P1', 'P2']);
   });
 
   it('emits emote events and enforces per-runner cooldown', () => {
@@ -278,6 +280,78 @@ describe('GameSimulation DR8P Mechanics', () => {
       expect(loaded.skinPattern).toBe(ALL_CUSTOM_COLORS[1].pattern);
       expect(loaded.patternColor).toBe(ALL_CUSTOM_COLORS[1].patternColor);
       expect(loaded.noseColor).toBe(ALL_CUSTOM_COLORS[1].noseColor);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
+
+  it('supports 8-player local mode with P1..P8 names and exact controls', () => {
+    expect(LOCAL_PLAYER_PRESETS.map((p) => p.label)).toEqual([
+      'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8',
+    ]);
+    expect(LOCAL_PLAYER_PRESETS.map((p) => p.name)).toEqual([
+      'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8',
+    ]);
+    expect(LOCAL_PLAYER_PRESETS.map((p) => p.keyDisplay)).toEqual([
+      'Q', 'P', 'X', 'M', 'ESPACIO', 'CLIC', '→', '6',
+    ]);
+
+    const sim = new GameSimulation(false);
+    sim.startGame('local', { localPlayerCount: 8, localFillBots: false });
+    const humans = sim.runners.filter((r) => !r.isBot);
+    expect(humans.length).toBe(8);
+    expect(humans.map((r) => r.name)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+    expect(humans.map((r) => r.keyLabel)).toEqual(['Q', 'P', 'X', 'M', 'ESPACIO', 'CLIC', '→', '6']);
+  });
+
+  it('persists and restores all customization fields cleanly via localStorage', () => {
+    const store = new Map<string, string>();
+    store.set('dr8p_secret_colors_v1', '5');
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+        key: () => null,
+        length: 0,
+      },
+    });
+    try {
+      const skin = ALL_CUSTOM_COLORS[9]; // Eléctrico
+      saveCustomization({
+        name: 'Arix',
+        color: skin.color,
+        accentColor: skin.accentColor,
+        cssColor: skin.cssColor,
+        fluorescent: true,
+        skinPattern: skin.pattern,
+        patternColor: skin.patternColor,
+        noseColor: skin.noseColor,
+        hat: 'antenna',
+        visor: 'laser',
+        flame: 'plasma',
+      });
+
+      const restored = loadCustomization();
+      expect(restored).toEqual({
+        name: 'Arix',
+        color: skin.color,
+        accentColor: skin.accentColor,
+        cssColor: skin.cssColor,
+        fluorescent: true,
+        skinPattern: skin.pattern,
+        patternColor: skin.patternColor,
+        noseColor: skin.noseColor,
+        hat: 'antenna',
+        visor: 'laser',
+        flame: 'plasma',
+      });
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
         configurable: true,

@@ -11,8 +11,10 @@ export function isTouchDevice(): boolean {
 
 export class InputManager {
   private pressedCodes = new Set<string>();
+  private pressedMouseButtons = new Set<number>();
   private touchPlayerPointers = new Map<number, Set<number>>();
   private pointerDown = false;
+  private mouseClickDown = false;
   private gameplayActive = false;
   private emoteHandler: ((emoteIndex: number) => void) | null = null;
 
@@ -22,8 +24,10 @@ export class InputManager {
     window.addEventListener('blur', this.onBlur);
 
     this.canvasTarget.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointerdown', this.onWindowPointerDown);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
+    window.addEventListener('contextmenu', this.onContextMenu);
   }
 
   public setOnEmote(handler: (emoteIndex: number) => void): void {
@@ -34,6 +38,8 @@ export class InputManager {
     this.gameplayActive = active;
     if (!active) {
       this.pointerDown = false;
+      this.pressedMouseButtons.clear();
+      this.mouseClickDown = false;
       this.touchPlayerPointers.clear();
     }
   }
@@ -66,6 +72,16 @@ export class InputManager {
   public isPlayerActive(playerIndex: number): boolean {
     const preset = LOCAL_PLAYER_PRESETS[playerIndex];
     if (!preset) return false;
+    if (preset.code === 'MouseAny') {
+      return this.mouseClickDown || this.isTouchPlayerHeld(playerIndex);
+    }
+    if (preset.code === 'Digit6') {
+      return (
+        this.pressedCodes.has('Digit6') ||
+        this.pressedCodes.has('Numpad6') ||
+        this.isTouchPlayerHeld(playerIndex)
+      );
+    }
     return this.pressedCodes.has(preset.code) || this.isTouchPlayerHeld(playerIndex);
   }
 
@@ -73,10 +89,9 @@ export class InputManager {
     if (mode === 'local') {
       const inputs: ParticipantInput[] = [];
       for (let i = 0; i < localPlayerCount; i++) {
-        const preset = LOCAL_PLAYER_PRESETS[i];
         inputs.push({
           id: `p${i + 1}`,
-          hold: this.pressedCodes.has(preset.code) || this.isTouchPlayerHeld(i),
+          hold: this.isPlayerActive(i),
         });
       }
       return inputs;
@@ -94,7 +109,11 @@ export class InputManager {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (
       this.gameplayActive &&
-      (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Enter')
+      (e.code === 'Space' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowRight' ||
+        e.code === 'Enter')
     ) {
       e.preventDefault();
     }
@@ -120,14 +139,36 @@ export class InputManager {
     }
   };
 
-  private onPointerUp = (): void => {
+  private onWindowPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && (e.button === 0 || e.button === 2)) {
+      this.pressedMouseButtons.add(e.button);
+      this.mouseClickDown = this.pressedMouseButtons.size > 0;
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
     this.pointerDown = false;
+    if (e.pointerType === 'mouse') {
+      this.pressedMouseButtons.delete(e.button);
+      if (e.buttons === 0) {
+        this.pressedMouseButtons.clear();
+      }
+      this.mouseClickDown = this.pressedMouseButtons.size > 0;
+    }
+  };
+
+  private onContextMenu = (e: MouseEvent): void => {
+    if (this.gameplayActive) {
+      e.preventDefault();
+    }
   };
 
   private onBlur = (): void => {
     this.pressedCodes.clear();
+    this.pressedMouseButtons.clear();
     this.touchPlayerPointers.clear();
     this.pointerDown = false;
+    this.mouseClickDown = false;
   };
 
   public dispose(): void {
@@ -135,7 +176,9 @@ export class InputManager {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     this.canvasTarget.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointerdown', this.onWindowPointerDown);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('contextmenu', this.onContextMenu);
   }
 }

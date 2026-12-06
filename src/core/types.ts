@@ -26,7 +26,7 @@ export interface RunnerState {
   id: string;
   name: string;
   isBot: boolean;
-  playerIndex: number; // 0..5 for human players, -1 for bots
+  playerIndex: number; // 0..7 for human players, -1 for bots
   color: number;
   accentColor: number;
   keyLabel: string;
@@ -139,7 +139,7 @@ export type SimEvent =
 
 export interface HighScores {
   tournamentWins: number;
-  bestRound: number; // Highest round reached across all modes (Local counts only J1)
+  bestRound: number; // Highest round reached across all modes (Local counts only P1)
 }
 
 export interface PlayerPreset {

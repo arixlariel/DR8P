@@ -54,7 +54,12 @@ export class UIManager {
   private readonly menuScreen = document.getElementById('menu-screen')!;
   private readonly recWins = document.getElementById('rec-wins')!;
   private readonly recBestRound = document.getElementById('rec-best-round')!;
+  private readonly modeLocalShell = document.getElementById('mode-local-shell')!;
+  private readonly btnModeLocal = document.getElementById('btn-mode-local')!;
   private readonly localSetup = document.getElementById('local-setup')!;
+  private readonly btnLocalMinus = document.getElementById('btn-local-minus') as HTMLButtonElement;
+  private readonly btnLocalPlus = document.getElementById('btn-local-plus') as HTMLButtonElement;
+  private readonly localPlayerCountVal = document.getElementById('local-player-count')!;
   private readonly localKeyTest = document.getElementById('local-key-test')!;
   private readonly toggleLocalBots = document.getElementById('toggle-local-bots') as HTMLInputElement;
   private readonly btnMenuMute = document.getElementById('btn-menu-mute')!;
@@ -107,6 +112,7 @@ export class UIManager {
     this.charPreview = new CharacterPreview(this.customizePreviewHost, this.customization);
     this.customThumbs = generateOptionThumbnails();
     this.bindEvents();
+    this.syncLocalStepper();
     this.renderLocalKeyTest();
     this.renderCustomizePanel();
     this.renderEmoteBar();
@@ -130,22 +136,24 @@ export class UIManager {
       this.btnDebugRound.textContent = `Debug Ronda: ${this.debugStartMap}`;
     });
 
-    document.getElementById('btn-mode-local')!.addEventListener('click', () => {
-      this.localSetup.classList.toggle('hidden');
+    this.btnModeLocal.addEventListener('click', () => {
+      const isOpen = this.modeLocalShell.classList.toggle('is-open');
+      this.btnModeLocal.setAttribute('aria-expanded', String(isOpen));
+      this.localSetup.setAttribute('aria-hidden', String(!isOpen));
     });
 
-    document.getElementById('player-count-pills')!.addEventListener('click', (e) => {
-      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('.count-pill');
-      if (!target) return;
-      const count = Number(target.dataset.count);
-      if (count >= 2 && count <= 6) {
-        this.selectedLocalCount = count;
-        document.querySelectorAll('.count-pill').forEach((el) => {
-          el.classList.toggle('active', el === target);
-        });
-        this.renderLocalKeyTest();
-      }
-    });
+    const updateLocalCount = (delta: number) => {
+      const next = Math.max(2, Math.min(8, this.selectedLocalCount + delta));
+      if (next === this.selectedLocalCount) return;
+      this.selectedLocalCount = next;
+      this.syncLocalStepper();
+      this.renderLocalKeyTest();
+    };
+
+    this.btnLocalMinus.addEventListener('click', () => updateLocalCount(-1));
+    this.btnLocalPlus.addEventListener('click', () => updateLocalCount(1));
+
+    this.localSetup.addEventListener('contextmenu', (e) => e.preventDefault());
 
     document.getElementById('btn-start-local')!.addEventListener('click', () => {
       this.lastMode = 'local';
@@ -288,6 +296,7 @@ export class UIManager {
         };
         this.callbacks.onChangeCustomization(this.customization);
         this.renderCustomizePanel();
+        this.renderLocalKeyTest();
       });
       this.customColorsEl.appendChild(btn);
     }
@@ -343,17 +352,25 @@ export class UIManager {
     );
   }
 
+  private syncLocalStepper(): void {
+    this.localPlayerCountVal.textContent = String(this.selectedLocalCount);
+    this.btnLocalMinus.disabled = this.selectedLocalCount <= 2;
+    this.btnLocalPlus.disabled = this.selectedLocalCount >= 8;
+  }
+
   private renderLocalKeyTest(): void {
     this.localKeyTest.innerHTML = '';
     for (let i = 0; i < this.selectedLocalCount; i++) {
       const preset = LOCAL_PLAYER_PRESETS[i];
+      if (!preset) break;
+      const playerColor = i === 0 ? this.customization.cssColor : preset.cssColor;
       const badge = document.createElement('div');
       badge.className = 'key-badge';
       badge.dataset.playerIndex = String(i);
-      badge.style.borderColor = preset.cssColor;
+      badge.style.borderColor = playerColor;
       badge.innerHTML = this.touchMode
-        ? `<span>${preset.name}</span>`
-        : `<span>${preset.name}</span><kbd>${preset.keyDisplay}</kbd>`;
+        ? `<span class="key-badge-player"><span class="key-badge-dot" style="background:${playerColor};color:${playerColor}"></span><span>${preset.label}</span></span>`
+        : `<span class="key-badge-player"><span class="key-badge-dot" style="background:${playerColor};color:${playerColor}"></span><span>${preset.label}</span></span><kbd class="key-badge-kbd">${preset.keyDisplay}</kbd>`;
 
       // Allow touch/click testing directly on the player pad in Setup
       badge.addEventListener('pointerdown', (e) => {
@@ -499,7 +516,7 @@ export class UIManager {
     this.recWins.textContent = String(snap.highScores.tournamentWins);
     this.recBestRound.textContent = `Ronda ${snap.highScores.bestRound}`;
 
-    if (snap.phase === 'menu' && !this.localSetup.classList.contains('hidden')) {
+    if (snap.phase === 'menu' && this.modeLocalShell.classList.contains('is-open')) {
       this.localKeyTest.querySelectorAll<HTMLElement>('.key-badge').forEach((el) => {
         const idx = Number(el.dataset.playerIndex);
         el.classList.toggle('is-active', this.input.isPlayerActive(idx));
