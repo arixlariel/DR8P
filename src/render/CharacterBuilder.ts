@@ -225,8 +225,14 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
 const skinTextureCache = new Map<string, THREE.CanvasTexture>();
 const pupilTextureCache = new Map<string, THREE.CanvasTexture>();
 
-function createPupilTexture(pupilHex: number, glowHex?: number): THREE.CanvasTexture {
-  const key = `${pupilHex.toString(16)}_${glowHex ? glowHex.toString(16) : 'none'}`;
+type PupilVariant = 'normal' | 'starry' | 'diamond' | 'spark' | 'toxic';
+
+function createPupilTexture(
+  pupilHex: number,
+  glowHex?: number,
+  variant: PupilVariant = 'normal'
+): THREE.CanvasTexture {
+  const key = `${pupilHex.toString(16)}_${glowHex ? glowHex.toString(16) : 'none'}_${variant}`;
   const cached = pupilTextureCache.get(key);
   if (cached) return cached;
 
@@ -241,25 +247,80 @@ function createPupilTexture(pupilHex: number, glowHex?: number): THREE.CanvasTex
   ctx.fillRect(0, 0, size, size);
 
   if (glowHex) {
-    // Subtle glowing inner iris ring around the pupil
-    const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 72);
+    const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 76);
     grad.addColorStop(0, hexToCss(pupilHex));
-    grad.addColorStop(0.68, hexToCss(pupilHex));
+    grad.addColorStop(0.58, hexToCss(pupilHex));
     grad.addColorStop(1, hexToCss(glowHex));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
 
-  // Paint crisp white specular catchlight dots FLUSH onto the pupil surface
-  // (sphere rotated -PI/2 around Y places u=0.5, v=0.5 at front +Z)
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(110, 102, 18, 20, -0.25, 0, Math.PI * 2);
-  ctx.fill();
+  const drawFourPointStar = (cx: number, cy: number, outerR: number, innerR: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
 
-  ctx.beginPath();
-  ctx.arc(146, 150, 9.5, 0, Math.PI * 2);
-  ctx.fill();
+  if (variant === 'starry') {
+    // Lima: double-starry kawaii catchlights flush on pupil!
+    drawFourPointStar(108, 102, 26, 9, '#ffffff');
+    drawFourPointStar(150, 148, 14, 5, '#fef08a');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(146, 98, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant === 'diamond') {
+    // Flúor: glowing neon-magenta cyber diamond/vertical slit flush on pupil!
+    ctx.fillStyle = '#ff00aa';
+    ctx.beginPath();
+    ctx.moveTo(128, 76);
+    ctx.lineTo(156, 128);
+    ctx.lineTo(128, 180);
+    ctx.lineTo(100, 128);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(128, 94);
+    ctx.lineTo(140, 128);
+    ctx.lineTo(128, 162);
+    ctx.lineTo(116, 128);
+    ctx.closePath();
+    ctx.fill();
+  } else if (variant === 'spark') {
+    // Eléctrico: crisp electric-cyan spark star flush on pupil!
+    drawFourPointStar(128, 128, 42, 10, '#00f0ff');
+    drawFourPointStar(116, 114, 22, 6, '#ffffff');
+  } else if (variant === 'toxic') {
+    // Tóxico: glowing lime-green radioactive ring + vertical slit flush on pupil!
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(128, 128, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(110, 104, 15, 17, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Standard glossy twin catchlights flush on pupil
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(110, 102, 18, 20, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(146, 150, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1007,27 +1068,69 @@ function buildStyleEars(
     }
 
     case 'bandana': {
-      // Bandana: sleek angled wolf/ninja ears
-      const earGeo = new THREE.ConeGeometry(0.074, 0.215, 5);
-      const innerGeo = new THREE.ConeGeometry(0.042, 0.14, 4);
+      // Bandana: chunky notched/folded adventurer side ears + gleaming golden hoop earring + fluttering bandana knot-tails!
+      const earGeo = new THREE.SphereGeometry(0.082, 16, 12);
+      const foldGeo = new THREE.SphereGeometry(0.044, 12, 10);
+      const goldMat = makeToonMat({
+        color: 0xffd166,
+        emissive: 0x92400e,
+        emissiveIntensity: 0.16,
+      });
+      const whiteTrimMat = makeToonMat({ color: 0xfff7ed });
+
       for (const side of [-1, 1]) {
         const earG = new THREE.Group();
-        earG.position.set(side * 0.325, 0.165, -0.035);
-        earG.rotation.z = -side * 0.72;
-        earG.rotation.x = -0.22;
+        earG.position.set(side * 0.382, 0.012, -0.012);
+        earG.rotation.y = -side * 0.22;
 
-        const outer = new THREE.Mesh(earGeo, mainMat);
-        outer.scale.set(0.95, 1.0, 0.58);
-        outer.position.set(0, 0.095, 0);
-        earG.add(outer);
-        addOutlineMesh(earG, earGeo, 1.12, 1.08, 0.74, [0, 0.095, 0]);
+        // Chunky rounded adventurer ear
+        const ear = new THREE.Mesh(earGeo, mainMat);
+        ear.scale.set(0.76, 1.05, 0.56);
+        earG.add(ear);
+        addOutlineMesh(earG, earGeo, 0.9, 1.18, 0.72);
 
-        const inner = new THREE.Mesh(innerGeo, patMat);
-        inner.scale.set(0.9, 0.95, 0.35);
-        inner.position.set(0, 0.08, 0.025);
-        earG.add(inner);
+        // Folded top ear-flap notch
+        const fold = new THREE.Mesh(foldGeo, accentMat);
+        fold.scale.set(0.95, 0.72, 0.58);
+        fold.position.set(side * 0.02, 0.052, 0.018);
+        fold.rotation.z = -side * 0.4;
+        earG.add(fold);
+
+        // Gleaming golden hoop earring on the right ear!
+        if (side === 1) {
+          const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.011, 10, 20), goldMat);
+          hoop.rotation.y = Math.PI / 2 - 0.2;
+          hoop.position.set(0.025, -0.078, 0.015);
+          earG.add(hoop);
+        }
 
         parent.add(earG);
+      }
+
+      // Twin fluttering dark-charcoal bandana knot-tails on the left side of the headband!
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), patMat);
+      knot.position.set(-0.375, 0.145, -0.09);
+      parent.add(knot);
+      addOutlineMesh(parent, new THREE.SphereGeometry(0.048, 12, 10), 1.18, 1.18, 1.18, [-0.375, 0.145, -0.09]);
+
+      const tailSpecs: Array<[number, number, number, number, number]> = [
+        [-0.455, 0.115, -0.15, 0.21, 0.85],
+        [-0.44, 0.055, -0.13, 0.175, 1.25],
+      ];
+      for (const [tx, ty, tz, len, rotZ] of tailSpecs) {
+        const tailGeo = new THREE.BoxGeometry(0.058, len, 0.018);
+        const tail = new THREE.Mesh(tailGeo, patMat);
+        tail.position.set(tx, ty, tz);
+        tail.rotation.z = rotZ;
+        tail.rotation.y = 0.42;
+        parent.add(tail);
+        addOutlineMesh(parent, tailGeo, 1.18, 1.08, 1.4, [tx, ty, tz], [0, 0.42, rotZ]);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.014, 0.022), whiteTrimMat);
+        stripe.position.set(tx - 0.015, ty - 0.015, tz);
+        stripe.rotation.z = rotZ;
+        stripe.rotation.y = 0.42;
+        parent.add(stripe);
       }
       break;
     }
@@ -1178,6 +1281,8 @@ function buildStyleEars(
 }
 function buildClassicEyes(
   parent: THREE.Group,
+  pattern: SkinPattern,
+  baseColor: number,
   personality: StylePersonality,
   blinkTargets: THREE.Object3D[]
 ): void {
@@ -1192,8 +1297,21 @@ function buildClassicEyes(
       })
     : makeToonMat({ color: 0xffffff });
 
-  const pupilTex = createPupilTexture(glowColor ? 0x0b1020 : 0x121526, glowColor);
+  const pupilVariant: PupilVariant =
+    pattern === 'cheeks'
+      ? 'starry'
+      : pattern === 'neon_circuit'
+        ? 'diamond'
+        : pattern === 'volt_bolts'
+          ? 'spark'
+          : pattern === 'toxic_splatter'
+            ? 'toxic'
+            : 'normal';
+
+  const pupilTex = createPupilTexture(glowColor ? 0x0b1020 : 0x121526, glowColor, pupilVariant);
   const pupilMat = new THREE.MeshBasicMaterial({ map: pupilTex });
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x161829 });
+  const lidMat = makeToonMat({ color: baseColor });
 
   // Bigger, wider-spaced PEAK expressive eyes (ONLY 2 physical 3D levels: sclera + pupil, with glints flush on pupil!)
   const scleraGeo = new THREE.SphereGeometry(0.076 * s, 18, 14);
@@ -1204,12 +1322,109 @@ function buildClassicEyes(
     eyeGroup.position.set(side * 0.145, 0.03, 0.352);
     eyeGroup.rotation.y = side * 0.28;
 
+    // Per-style eye shape, pupil ratio, tilt, lashes, or half-lid
+    let sx = 0.94;
+    let sy = 1.12;
+    let pupilScale = 1.0;
+    let tiltZ = 0;
+
+    if (pattern === 'freckles') {
+      // Coral: warm big round eyes + cute outer eyelash flicks
+      sx = 1.02;
+      sy = 1.06;
+      const lash1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.034, 4, 6), inkMat);
+      lash1.position.set(side * 0.074, 0.042, 0.012);
+      lash1.rotation.z = -side * 0.85;
+      const lash2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.026, 4, 6), inkMat);
+      lash2.position.set(side * 0.08, 0.012, 0.01);
+      lash2.rotation.z = -side * 1.18;
+      eyeGroup.add(lash1, lash2);
+    } else if (pattern === 'vitiligo') {
+      // Vitíligo: tall wide surprised oval eyes with smaller excited pupils
+      sx = 0.94;
+      sy = 1.24;
+      pupilScale = 0.78;
+    } else if (pattern === 'polka') {
+      // Menta: cheerful cheeky eyes (right eye slightly tilted joyful squint/wink charm!)
+      if (side === 1) {
+        sx = 1.04;
+        sy = 0.76;
+        tiltZ = 0.16;
+      } else {
+        sx = 0.98;
+        sy = 1.12;
+      }
+    } else if (pattern === 'stripes') {
+      // Abejita: confident half-lidded almond eyes with subtle upper eyelid hood
+      sx = 1.08;
+      sy = 0.94;
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(0.082 * s, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+        lidMat
+      );
+      lid.scale.set(1.08, 0.94, 0.56);
+      lid.position.set(0, 0.012, 0.004);
+      lid.rotation.z = -side * 0.1;
+      const lashLine = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.125, 4, 8), inkMat);
+      lashLine.rotation.z = Math.PI / 2 - side * 0.1;
+      lashLine.position.set(0, 0.036, 0.038);
+      eyeGroup.add(lid, lashLine);
+    } else if (pattern === 'spots') {
+      // Pitufo: classic big wide cartoon oval eyes
+      sx = 1.06;
+      sy = 1.18;
+    } else if (pattern === 'bandana') {
+      // Bandana: sharp determined slanted eyes with crisp upper brow-liner
+      sx = 1.08;
+      sy = 0.84;
+      tiltZ = side * 0.16;
+      const liner = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.125, 4, 8), inkMat);
+      liner.rotation.z = Math.PI / 2;
+      liner.position.set(0, 0.058, 0.025);
+      eyeGroup.add(liner);
+    } else if (pattern === 'cheeks') {
+      // Lima: extra-large bright sparkly kawaii eyes
+      sx = 1.04;
+      sy = 1.14;
+      pupilScale = 1.1;
+    } else if (pattern === 'panda') {
+      // Panda: soulful slightly tilted soft eyes nested in panda patches
+      sx = 0.96;
+      sy = 1.08;
+      tiltZ = -side * 0.12;
+      pupilScale = 1.04;
+    } else if (pattern === 'neon_circuit') {
+      // Flúor: sleek glowing neon-magenta cyber almond eyes
+      sx = 1.08;
+      sy = 0.94;
+      tiltZ = side * 0.12;
+    } else if (pattern === 'volt_bolts') {
+      // Eléctrico: energetic glowing cyan spark eyes
+      sx = 1.04;
+      sy = 1.08;
+      pupilScale = 1.04;
+    } else if (pattern === 'toxic_splatter') {
+      // Tóxico: mischievous asymmetrical glowing lime-green eyes (left larger, right narrowed!)
+      if (side === -1) {
+        sx = 1.14;
+        sy = 1.2;
+        pupilScale = 0.86;
+      } else {
+        sx = 0.92;
+        sy = 0.84;
+        tiltZ = 0.14;
+        pupilScale = 0.95;
+      }
+    }
+
+    eyeGroup.rotation.z = tiltZ;
+
     const sclera = new THREE.Mesh(scleraGeo, scleraMat);
-    sclera.scale.set(0.94, 1.12, 0.5);
+    sclera.scale.set(sx, sy, 0.5);
     eyeGroup.add(sclera);
 
     const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.scale.set(0.92, 1.06, 0.46);
+    pupil.scale.set(0.92 * pupilScale, 1.06 * pupilScale, 0.46);
     pupil.position.set(0, -0.004, 0.024 * s);
     pupil.rotation.y = -Math.PI / 2; // aligns flush painted catchlights directly to +Z front
     eyeGroup.add(pupil);
@@ -1221,33 +1436,106 @@ function buildClassicEyes(
 
 function buildEyebrows(
   parent: THREE.Group,
-  browColor: number,
-  browStyle: StylePersonality['browStyle']
+  pattern: SkinPattern,
+  browColor: number
 ): void {
   const browMat = new THREE.MeshBasicMaterial({ color: browColor });
-  const browGeo = new THREE.CapsuleGeometry(0.016, 0.068, 6, 10);
 
   for (const side of [-1, 1]) {
-    const brow = new THREE.Mesh(browGeo, browMat);
-    brow.position.set(side * 0.146, 0.132, 0.34);
-    brow.rotation.y = side * 0.26;
-
-    if (browStyle === 'surprised') {
-      brow.position.y = 0.156;
-      brow.rotation.z = Math.PI / 2 - side * 0.28;
-    } else if (browStyle === 'playful') {
-      brow.position.y = side === 1 ? 0.15 : 0.125;
-      brow.rotation.z = Math.PI / 2 - side * (side === 1 ? 0.24 : 0.08);
-    } else if (browStyle === 'determined') {
-      brow.position.y = 0.12;
-      brow.rotation.z = Math.PI / 2 + side * 0.26;
-    } else if (browStyle === 'mischievous') {
-      brow.position.y = side === 1 ? 0.145 : 0.118;
+    if (pattern === 'freckles') {
+      // Coral: soft curved happy arched brows
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.013, 8, 16, Math.PI * 0.72), browMat);
+      arc.position.set(side * 0.146, 0.105, 0.342);
+      arc.rotation.y = side * 0.26;
+      arc.rotation.z = Math.PI * 0.14 - side * 0.08;
+      parent.add(arc);
+    } else if (pattern === 'vitiligo') {
+      // Vitíligo: high raised curved surprised brows
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.013, 8, 16, Math.PI * 0.78), browMat);
+      arc.position.set(side * 0.148, 0.132, 0.335);
+      arc.rotation.y = side * 0.26;
+      arc.rotation.z = Math.PI * 0.11;
+      parent.add(arc);
+    } else if (pattern === 'polka') {
+      // Menta: asymmetric bouncy mischievous brows
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.066, 6, 10), browMat);
+      brow.position.set(side * 0.146, side === -1 ? 0.156 : 0.122, 0.34);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = Math.PI / 2 - side * (side === -1 ? 0.26 : -0.14);
+      parent.add(brow);
+    } else if (pattern === 'stripes') {
+      // Abejita: bold dark angled cheeky brows
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.072, 6, 10), darkMat);
+      brow.position.set(side * 0.146, side === 1 ? 0.138 : 0.124, 0.342);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = Math.PI / 2 + side * (side === 1 ? 0.08 : 0.22);
+      parent.add(brow);
+    } else if (pattern === 'spots') {
+      // Pitufo: thick puffy friendly brows
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.072, 8, 12), browMat);
+      brow.position.set(side * 0.148, 0.146, 0.338);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = Math.PI / 2 - side * 0.16;
+      parent.add(brow);
+    } else if (pattern === 'bandana') {
+      // Bandana: thick furrowed ninja brows
+      const ninjaMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.078, 6, 10), ninjaMat);
+      brow.position.set(side * 0.142, 0.114, 0.346);
+      brow.rotation.y = side * 0.24;
       brow.rotation.z = Math.PI / 2 + side * 0.34;
+      parent.add(brow);
+    } else if (pattern === 'cheeks') {
+      // Lima: tiny high joyful brows
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.036, 6, 10), browMat);
+      brow.position.set(side * 0.15, 0.158, 0.332);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = Math.PI / 2 - side * 0.24;
+      parent.add(brow);
+    } else if (pattern === 'panda') {
+      // Panda: gentle inner-raised rounded panda brows
+      const pandaBrowMat = new THREE.MeshBasicMaterial({ color: 0x27272a });
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.058, 6, 10), pandaBrowMat);
+      brow.position.set(side * 0.146, 0.142, 0.338);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = Math.PI / 2 - side * 0.28;
+      parent.add(brow);
+    } else if (pattern === 'neon_circuit') {
+      // Flúor: thin glowing neon-cyan brows
+      const neonMat = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.016, 0.018), neonMat);
+      brow.position.set(side * 0.146, 0.128, 0.344);
+      brow.rotation.y = side * 0.26;
+      brow.rotation.z = side * 0.18;
+      parent.add(brow);
+    } else if (pattern === 'volt_bolts') {
+      // Eléctrico: jagged lightning-shaped brows
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const browG = new THREE.Group();
+      browG.position.set(side * 0.146, 0.132, 0.344);
+      browG.rotation.y = side * 0.26;
+      const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.018), boltMat);
+      seg1.position.set(-side * 0.022, -0.008, 0);
+      seg1.rotation.z = side * 0.42;
+      const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.018), boltMat);
+      seg2.position.set(side * 0.022, 0.008, 0);
+      seg2.rotation.z = side * 0.42;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.032, 0.018), boltMat);
+      bridge.rotation.z = -side * 0.35;
+      browG.add(seg1, seg2, bridge);
+      parent.add(browG);
     } else {
-      brow.rotation.z = Math.PI / 2 - side * 0.18;
+      // Tóxico: spiky arched villain brows
+      const toxMat = new THREE.MeshBasicMaterial({ color: 0x2e1065 });
+      const browG = new THREE.Group();
+      browG.position.set(side * 0.146, side === 1 ? 0.146 : 0.122, 0.344);
+      browG.rotation.y = side * 0.26;
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.088, 4), toxMat);
+      inner.rotation.z = side * (Math.PI / 2 - 0.36);
+      browG.add(inner);
+      parent.add(browG);
     }
-    parent.add(brow);
   }
 }
 
@@ -1270,19 +1558,48 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
   }
 
   if (mouthStyle === 'tongue_out') {
-    // Playful smile with cute pink tongue sticking out (:P / lengua fuera!)
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.014, 10, 20, Math.PI * 0.8), inkMat);
-    smile.rotation.z = Math.PI + Math.PI * 0.1;
-    smile.position.set(0, -0.072, 0.372);
-    parent.add(smile);
+    // Menta: charming PEAK-style dark curved mouth opening + sculpted curled pink tongue with center crease & highlight!
+    const cavity = new THREE.Mesh(
+      new THREE.CircleGeometry(0.056, 20, Math.PI, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0x261224, side: THREE.DoubleSide })
+    );
+    cavity.position.set(0, -0.074, 0.376);
+    parent.add(cavity);
 
-    const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), tongueMat);
-    tongue.scale.set(0.92, 1.25, 0.65);
-    tongue.position.set(0.026, -0.132, 0.382);
-    tongue.rotation.z = 0.18;
-    tongue.rotation.x = 0.25;
-    parent.add(tongue);
-    addOutlineMesh(parent, new THREE.SphereGeometry(0.036, 14, 12), 1.12, 1.42, 0.82, [0.026, -0.132, 0.382], [0.25, 0, 0.18]);
+    const upperLip = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.013, 10, 20, Math.PI * 0.92), inkMat);
+    upperLip.rotation.z = Math.PI + Math.PI * 0.04;
+    upperLip.position.set(0, -0.074, 0.375);
+    parent.add(upperLip);
+
+    // Sculpted curled pink tongue sticking playfully out to the side
+    const tongueGroup = new THREE.Group();
+    tongueGroup.position.set(0.024, -0.106, 0.378);
+    tongueGroup.rotation.z = 0.24;
+    tongueGroup.rotation.x = 0.32;
+
+    const tongueGeo = new THREE.CapsuleGeometry(0.032, 0.036, 10, 14);
+    const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
+    tongueMesh.scale.set(1.04, 1.0, 0.54);
+    tongueMesh.position.set(0, -0.022, 0.008);
+    tongueGroup.add(tongueMesh);
+    addOutlineMesh(tongueGroup, tongueGeo, 1.2, 1.12, 0.72, [0, -0.022, 0.008]);
+
+    // Subtle darker-pink center tongue crease/groove
+    const creaseMat = new THREE.MeshBasicMaterial({ color: 0xc9184a });
+    const crease = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.032, 4, 6), creaseMat);
+    crease.position.set(0, -0.016, 0.024);
+    tongueGroup.add(crease);
+
+    // Cute glossy highlight dot on tongue tip
+    const tongueShine = new THREE.Mesh(
+      new THREE.SphereGeometry(0.009, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffccd5 })
+    );
+    tongueShine.scale.set(1.1, 0.7, 0.4);
+    tongueShine.position.set(-0.012, -0.028, 0.025);
+    tongueGroup.add(tongueShine);
+
+    parent.add(tongueGroup);
     return;
   }
 
@@ -1371,13 +1688,15 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
 function buildVisor(
   parent: THREE.Group,
   visor: VisorKind,
+  pattern: SkinPattern,
+  baseColor: number,
   browColor: number,
   personality: StylePersonality,
   blinkTargets: THREE.Object3D[]
 ): void {
   if (visor === 'classic') {
-    buildClassicEyes(parent, personality, blinkTargets);
-    buildEyebrows(parent, browColor, personality.browStyle);
+    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets);
+    buildEyebrows(parent, pattern, browColor);
     return;
   }
 
@@ -1472,13 +1791,13 @@ function buildVisor(
     bridge.position.set(0, 0.052, 0.405);
     parent.add(bridge);
 
-    buildEyebrows(parent, browColor, personality.browStyle);
+    buildEyebrows(parent, pattern, browColor);
     return;
   }
 
   if (visor === 'monocle') {
-    buildClassicEyes(parent, personality, blinkTargets);
-    buildEyebrows(parent, browColor, personality.browStyle);
+    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets);
+    buildEyebrows(parent, pattern, browColor);
 
     const goldMat = makeToonMat({
       color: 0xffd166,
@@ -2252,7 +2571,7 @@ export function buildCharacter(
 
   // Expressive eyes + Visor / Accessory
   const browColor = pattern === 'panda' ? patternColor : darkenHex(custom.color, 0.38);
-  buildVisor(faceRig, custom.visor, browColor, personality, blinkTargets);
+  buildVisor(faceRig, custom.visor, pattern, custom.color, browColor, personality, blinkTargets);
 
   // Upgraded Hat
   buildHat(faceRig, custom.hat, accentSpinners);

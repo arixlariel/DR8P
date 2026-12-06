@@ -22,7 +22,7 @@ export interface UICallbacks {
   onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean, startMapNumber: number) => void;
   onContinueEndless: () => void;
   onBackToMenu: () => void;
-  onToggleMute: () => boolean;
+  onToggleMute: () => { muted: boolean; volume: number };
   onChangeVolume: (vol01: number) => void;
   onSendEmote: (emoteIndex: number) => void;
   onChangeCustomization: (custom: PlayerCustomization) => void;
@@ -164,10 +164,8 @@ export class UIManager {
 
     const handleMuteToggle = (e: Event) => {
       e.stopPropagation();
-      const muted = this.callbacks.onToggleMute();
-      const sliderVol = Number(this.sliderMenuVolume.value) / 100;
-      const vol = !muted && sliderVol <= 0.001 ? 0.7 : sliderVol;
-      this.syncAudioUI(vol, muted);
+      const { muted, volume } = this.callbacks.onToggleMute();
+      this.syncAudioUI(volume, muted);
     };
 
     this.btnHudMute.addEventListener('click', handleMuteToggle);
@@ -282,35 +280,54 @@ export class UIManager {
     this.customSkinNameEl.textContent = getColorOptionByColor(this.customization.color).label;
 
     this.customColorsEl.innerHTML = '';
-    for (const c of getUnlockedColors()) {
-      const btn = document.createElement('button');
-      const isActive = this.customization.color === c.color;
-      btn.type = 'button';
-      btn.className = `custom-swatch ${isActive ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
-      btn.dataset.magnetic = '3.2';
-      btn.style.background = c.swatchCss;
-      if (c.fluorescent) {
-        btn.style.color = c.cssColor;
+    const unlockedColors = getUnlockedColors();
+    const baseColors = unlockedColors.filter((c) => !c.fluorescent);
+    const secretColors = unlockedColors.filter((c) => Boolean(c.fluorescent));
+
+    const appendSwatches = (container: HTMLElement, list: typeof unlockedColors) => {
+      for (const c of list) {
+        const btn = document.createElement('button');
+        const isActive = this.customization.color === c.color;
+        btn.type = 'button';
+        btn.className = `custom-swatch ${isActive ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
+        btn.dataset.magnetic = '3.2';
+        btn.style.background = c.swatchCss;
+        if (c.fluorescent) {
+          btn.style.color = c.cssColor;
+        }
+        btn.title = c.label;
+        btn.setAttribute('aria-label', c.label);
+        btn.setAttribute('aria-pressed', String(isActive));
+        btn.addEventListener('click', () => {
+          this.customization = {
+            ...this.customization,
+            color: c.color,
+            accentColor: c.accentColor,
+            cssColor: c.cssColor,
+            fluorescent: Boolean(c.fluorescent),
+            skinPattern: c.pattern,
+            patternColor: c.patternColor,
+            noseColor: c.noseColor,
+          };
+          this.callbacks.onChangeCustomization(this.customization);
+          this.renderCustomizePanel();
+          this.renderLocalKeyTest();
+        });
+        container.appendChild(btn);
       }
-      btn.title = c.label;
-      btn.setAttribute('aria-label', c.label);
-      btn.setAttribute('aria-pressed', String(isActive));
-      btn.addEventListener('click', () => {
-        this.customization = {
-          ...this.customization,
-          color: c.color,
-          accentColor: c.accentColor,
-          cssColor: c.cssColor,
-          fluorescent: Boolean(c.fluorescent),
-          skinPattern: c.pattern,
-          patternColor: c.patternColor,
-          noseColor: c.noseColor,
-        };
-        this.callbacks.onChangeCustomization(this.customization);
-        this.renderCustomizePanel();
-        this.renderLocalKeyTest();
-      });
-      this.customColorsEl.appendChild(btn);
+    };
+
+    const baseRow = document.createElement('div');
+    baseRow.className = 'custom-swatches-base';
+    appendSwatches(baseRow, baseColors);
+    this.customColorsEl.appendChild(baseRow);
+
+    if (secretColors.length > 0) {
+      const secretRow = document.createElement('div');
+      secretRow.className = 'custom-swatches-secret';
+      secretRow.setAttribute('aria-label', 'Estilos secretos desbloqueados');
+      appendSwatches(secretRow, secretColors);
+      this.customColorsEl.appendChild(secretRow);
     }
 
     const renderThumbOptions = <T extends string>(
@@ -318,13 +335,15 @@ export class UIManager {
       items: Array<{ id: T; label: string }>,
       thumbs: Record<T, string>,
       activeId: T,
-      onSelect: (id: T) => void
+      onSelect: (id: T) => void,
+      secretIds: ReadonlySet<T> = new Set()
     ) => {
       container.innerHTML = '';
       for (const item of items) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `custom-thumb-btn ${activeId === item.id ? 'active' : ''}`;
+        const isSecret = secretIds.has(item.id);
+        btn.className = `custom-thumb-btn ${activeId === item.id ? 'active' : ''} ${isSecret ? 'is-secret-unlock' : ''}`;
         btn.dataset.magnetic = '3.5';
         btn.innerHTML = `<img class="custom-thumb-img" src="${thumbs[item.id]}" alt="${item.label}" /><span>${item.label}</span>`;
         btn.addEventListener('click', () => {
@@ -352,7 +371,8 @@ export class UIManager {
       this.customization.visor,
       (visor) => {
         this.customization = { ...this.customization, visor };
-      }
+      },
+      new Set(['laser'])
     );
     renderThumbOptions(
       this.customFlamesEl,
@@ -361,7 +381,8 @@ export class UIManager {
       this.customization.flame,
       (flame) => {
         this.customization = { ...this.customization, flame };
-      }
+      },
+      new Set(['plasma'])
     );
   }
 

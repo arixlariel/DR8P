@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SoundEngine } from '../audio/SoundEngine';
 import { LOCAL_PLAYER_PRESETS } from '../core/constants';
 import {
   ALL_CUSTOM_COLORS,
@@ -300,11 +301,59 @@ describe('GameSimulation DR8P Mechanics', () => {
     ]);
 
     const sim = new GameSimulation(false);
+    sim.setP1Customization({ ...sim.p1Customization, name: 'Arix' }, false);
     sim.startGame('local', { localPlayerCount: 8, localFillBots: false });
     const humans = sim.runners.filter((r) => !r.isBot);
     expect(humans.length).toBe(8);
     expect(humans.map((r) => r.name)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
     expect(humans.map((r) => r.keyLabel)).toEqual(['Q', 'P', 'X', 'M', 'ESPACIO', 'CLIC', '→', '6']);
+
+    // Customizing P1 mid-local-match keeps P1's name as 'P1', while tournament uses custom name
+    sim.setP1Customization({ ...sim.p1Customization, name: 'Arix' }, false);
+    expect(sim.runners.find((r) => r.id === 'p1')?.name).toBe('P1');
+
+    sim.startGame('tournament');
+    expect(sim.runners.find((r) => r.id === 'p1')?.name).toBe('Arix');
+  });
+
+  it('mutes at 0% volume, unmutes from 0% to 50%, and preserves non-zero volume on mute/unmute', () => {
+    const store = new Map<string, string>();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+        key: () => null,
+        length: 0,
+      },
+    });
+    try {
+      const sound = new SoundEngine();
+      sound.setVolume(0.8);
+      expect(sound.isMuted()).toBe(false);
+      expect(sound.getVolume()).toBe(0.8);
+
+      // Mute from 80% preserves 80%, unmute restores 80%
+      expect(sound.toggleMute()).toBe(true);
+      expect(sound.getVolume()).toBe(0.8);
+      expect(sound.toggleMute()).toBe(false);
+      expect(sound.getVolume()).toBe(0.8);
+
+      // Dragging slider to 0% mutes at 0%, unmuting restores to 50%
+      sound.setVolume(0);
+      expect(sound.isMuted()).toBe(true);
+      expect(sound.getVolume()).toBe(0);
+      expect(sound.toggleMute()).toBe(false);
+      expect(sound.getVolume()).toBe(0.5);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 
   it('persists and restores all customization fields cleanly via localStorage', () => {

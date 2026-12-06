@@ -96,7 +96,7 @@ export class GameSimulation {
     if (p1) {
       p1.color = this.p1Customization.color;
       p1.accentColor = this.p1Customization.accentColor;
-      if (this.mode === 'tournament' || this.p1Customization.name !== 'Tú') {
+      if (this.mode === 'tournament') {
         p1.name = this.p1Customization.name;
       }
     }
@@ -175,8 +175,7 @@ export class GameSimulation {
       // Local 2-8P (+ optional bots up to 20 total)
       const total = this.localFillBots ? TOURNAMENT_BOT_TOTAL : this.localPlayerCount;
       for (let i = 0; i < this.localPlayerCount; i++) {
-        const override = i === 0 && this.p1Customization.name !== 'Tú' ? this.p1Customization.name : undefined;
-        this.runners.push(this.createHumanRunner(i, total, cfg.wallHeight, override));
+        this.runners.push(this.createHumanRunner(i, total, cfg.wallHeight));
       }
       for (let i = this.localPlayerCount; i < total; i++) {
         this.runners.push(this.createBotRunner(i, i, total, cfg.wallHeight, true));

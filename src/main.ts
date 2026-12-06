@@ -52,7 +52,8 @@ const ui = new UIManager(
     },
     onToggleMute: () => {
       sound.unlock();
-      return sound.toggleMute();
+      const muted = sound.toggleMute();
+      return { muted, volume: sound.getVolume() };
     },
     onChangeVolume: (vol01) => {
       sound.unlock();

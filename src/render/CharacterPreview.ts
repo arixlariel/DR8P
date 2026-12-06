@@ -106,7 +106,7 @@ export class CharacterPreview {
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       // Subtle tactile squish impulse when grabbing the character
-      this.velY -= 1.4;
+      this.velY -= 0.75;
       dom.setPointerCapture(e.pointerId);
     });
     dom.addEventListener('pointermove', (e) => {
@@ -116,8 +116,8 @@ export class CharacterPreview {
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       this.dragYaw += dx * 0.014;
-      this.targetPullX = Math.max(-1, Math.min(1, this.targetPullX + dx * 0.012));
-      this.targetPullY = Math.max(-0.85, Math.min(0.85, this.targetPullY - dy * 0.012));
+      this.targetPullX = Math.max(-0.65, Math.min(0.65, this.targetPullX + dx * 0.0065));
+      this.targetPullY = Math.max(-0.52, Math.min(0.52, this.targetPullY - dy * 0.0065));
     });
     const endDrag = () => {
       this.dragging = false;
@@ -256,8 +256,8 @@ export class CharacterPreview {
       this.targetPullX *= holdDecay;
       this.targetPullY *= holdDecay;
     }
-    const stiffness = this.dragging ? 155 : 235;
-    const damping = this.dragging ? 15 : 9.8;
+    const stiffness = this.dragging ? 175 : 260;
+    const damping = this.dragging ? 18 : 12.8;
     const ax = (this.targetPullX - this.pullX) * stiffness - this.velX * damping;
     const ay = (this.targetPullY - this.pullY) * stiffness - this.velY * damping;
     this.velX += ax * clampedDt;
@@ -276,12 +276,12 @@ export class CharacterPreview {
 
     const px = this.pullX;
     const py = this.pullY;
-    const dsx = Math.max(0.76, Math.min(1.28, 1 + Math.abs(px) * 0.18 - py * 0.1));
-    const dsy = Math.max(0.76, Math.min(1.28, 1 + py * 0.2 - Math.abs(px) * 0.1));
+    const dsx = Math.max(0.88, Math.min(1.14, 1 + Math.abs(px) * 0.095 - py * 0.052));
+    const dsy = Math.max(0.88, Math.min(1.14, 1 + py * 0.105 - Math.abs(px) * 0.052));
     const dsz = 1 / Math.sqrt(dsx * dsy);
-    const shearX = px * 0.25;
-    const tx = px * 0.15;
-    const ty = py * 0.11;
+    const shearX = px * 0.13;
+    const tx = px * 0.08;
+    const ty = py * 0.06;
 
     // Column-major affine matrix: scale + X-by-Y shear + translation
     this.deformMatrix.set(
