@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RUNNER_RADIUS } from '../core/constants';
+import { CUSTOM_FLAMES, type PlayerCustomization } from '../core/customization';
 import { sampleTrack } from '../core/track';
 import type { RunnerState } from '../core/types';
 
@@ -15,12 +16,14 @@ interface RunnerMeshEntry {
   badgeSprite: THREE.Sprite | null;
   emoteSprite: THREE.Sprite;
   lastEmote: string | null;
+  customKey: string;
 }
 
 export class RunnerVisuals {
   public readonly group = new THREE.Group();
   private entries = new Map<string, RunnerMeshEntry>();
   private emoteTextures = new Map<string, THREE.CanvasTexture>();
+  private lastElapsed = 0;
 
   private readonly bodyGeo = new THREE.CapsuleGeometry(0.42, 0.44, 14, 24);
   private readonly visorGeo = new THREE.SphereGeometry(0.31, 18, 12);
@@ -60,7 +63,17 @@ export class RunnerVisuals {
     metalness: 0.65,
   });
 
-  public sync(runners: RunnerState[], elapsed: number, mapNumber = 8): void {
+  public sync(
+    runners: RunnerState[],
+    elapsed: number,
+    mapNumber = 8,
+    p1Customization?: PlayerCustomization
+  ): void {
+    const dt = Math.max(0.001, Math.min(0.05, elapsed - this.lastElapsed));
+    this.lastElapsed = elapsed;
+    const rotBlend = 1 - Math.exp(-dt * 11);
+    const limbBlend = 1 - Math.exp(-dt * 16);
+
     const activeIds = new Set<string>();
     let leadId = '';
     let maxProgress = -Infinity;
@@ -82,9 +95,18 @@ export class RunnerVisuals {
     }
 
     for (const r of runners) {
+      const isP1 = !r.isBot && r.playerIndex === 0 && p1Customization !== undefined;
+      const custom = isP1 ? p1Customization : undefined;
+      const customKey = custom
+        ? `${custom.color}_${custom.hat}_${custom.visor}_${custom.flame}`
+        : `${r.color}`;
+
       let entry = this.entries.get(r.id);
-      if (!entry) {
-        entry = this.createEntry(r);
+      if (!entry || entry.customKey !== customKey) {
+        if (entry) {
+          this.group.remove(entry.root);
+        }
+        entry = this.createEntry(r, custom, customKey);
         this.entries.set(r.id, entry);
         this.group.add(entry.root);
       }
@@ -118,23 +140,49 @@ export class RunnerVisuals {
         entry.footL.position.set(0.08, -0.56, 0.13);
         entry.footR.position.set(0.08, -0.56, -0.13);
       } else if (r.status === 'airborne' || r.status === 'dropping') {
-        const pitch = r.status === 'airborne' ? Math.max(-0.5, Math.min(0.5, -r.vy * 0.032)) : 0.12;
-        entry.bodyGroup.rotation.set(pitch, 0, r.status === 'airborne' ? -0.2 : 0);
-        entry.footL.position.set(0.04, -0.52, 0.14);
-        entry.footR.position.set(0.04, -0.52, -0.14);
-        entry.handTop.position.set(0.34, 0.12, 0.16);
-        entry.handBot.position.set(0.34, -0.1, -0.1);
-      } else {
-        const climbTilt = r.holdingInput ? -0.16 : 0.12;
-        const wiggle = Math.sin(elapsed * 16 + r.s * 0.3) * 0.045;
-        entry.bodyGroup.rotation.set(climbTilt, 0, wiggle);
+        const targetPitch =
+          r.status === 'airborne' ? Math.max(-0.38, Math.min(0.38, -r.vy * 0.025)) : 0.12;
+        const targetRoll = r.status === 'airborne' ? -0.14 : 0;
+        entry.bodyGroup.rotation.x += (targetPitch - entry.bodyGroup.rotation.x) * rotBlend;
+        entry.bodyGroup.rotation.z += (targetRoll - entry.bodyGroup.rotation.z) * rotBlend;
 
-        // Brisk wall-scrambling animation for feet and hands
+        entry.footL.position.x += (0.04 - entry.footL.position.x) * limbBlend;
+        entry.footL.position.y += (-0.52 - entry.footL.position.y) * limbBlend;
+        entry.footL.position.z += (0.14 - entry.footL.position.z) * limbBlend;
+
+        entry.footR.position.x += (0.04 - entry.footR.position.x) * limbBlend;
+        entry.footR.position.y += (-0.52 - entry.footR.position.y) * limbBlend;
+        entry.footR.position.z += (-0.14 - entry.footR.position.z) * limbBlend;
+
+        entry.handTop.position.x += (0.34 - entry.handTop.position.x) * limbBlend;
+        entry.handTop.position.y += (0.12 - entry.handTop.position.y) * limbBlend;
+        entry.handTop.position.z += (0.16 - entry.handTop.position.z) * limbBlend;
+
+        entry.handBot.position.x += (0.34 - entry.handBot.position.x) * limbBlend;
+        entry.handBot.position.y += (-0.1 - entry.handBot.position.y) * limbBlend;
+        entry.handBot.position.z += (-0.1 - entry.handBot.position.z) * limbBlend;
+      } else {
+        const climbTilt = r.holdingInput ? -0.15 : 0.11;
+        const wiggle = Math.sin(elapsed * 16 + r.s * 0.3) * 0.045;
+        entry.bodyGroup.rotation.x += (climbTilt - entry.bodyGroup.rotation.x) * rotBlend;
+        entry.bodyGroup.rotation.z += (wiggle - entry.bodyGroup.rotation.z) * rotBlend;
+
         const stride = Math.sin(elapsed * 22 + r.s * 0.45);
-        entry.footL.position.set(0.12, -0.57 + Math.max(0, stride) * 0.09, 0.13 + stride * 0.08);
-        entry.footR.position.set(0.12, -0.57 + Math.max(0, -stride) * 0.09, -0.13 - stride * 0.08);
-        entry.handTop.position.set(0.36, 0.1 + stride * 0.06, 0.16);
-        entry.handBot.position.set(0.36, -0.14 - stride * 0.06, -0.1);
+        entry.footL.position.x += (0.12 - entry.footL.position.x) * limbBlend;
+        entry.footL.position.y += (-0.57 + Math.max(0, stride) * 0.09 - entry.footL.position.y) * limbBlend;
+        entry.footL.position.z += (0.13 + stride * 0.08 - entry.footL.position.z) * limbBlend;
+
+        entry.footR.position.x += (0.12 - entry.footR.position.x) * limbBlend;
+        entry.footR.position.y += (-0.57 + Math.max(0, -stride) * 0.09 - entry.footR.position.y) * limbBlend;
+        entry.footR.position.z += (-0.13 - stride * 0.08 - entry.footR.position.z) * limbBlend;
+
+        entry.handTop.position.x += (0.36 - entry.handTop.position.x) * limbBlend;
+        entry.handTop.position.y += (0.1 + stride * 0.06 - entry.handTop.position.y) * limbBlend;
+        entry.handTop.position.z += (0.16 - entry.handTop.position.z) * limbBlend;
+
+        entry.handBot.position.x += (0.36 - entry.handBot.position.x) * limbBlend;
+        entry.handBot.position.y += (-0.14 - stride * 0.06 - entry.handBot.position.y) * limbBlend;
+        entry.handBot.position.z += (-0.1 - entry.handBot.position.z) * limbBlend;
       }
 
       // Jetpack flame visibility
@@ -174,13 +222,20 @@ export class RunnerVisuals {
     }
   }
 
-  private createEntry(r: RunnerState): RunnerMeshEntry {
+  private createEntry(
+    r: RunnerState,
+    custom?: PlayerCustomization,
+    customKey = ''
+  ): RunnerMeshEntry {
     const root = new THREE.Group();
     const bodyGroup = new THREE.Group();
     root.add(bodyGroup);
 
+    const bodyColor = custom ? custom.color : r.color;
+    const accentColor = custom ? custom.accentColor : r.accentColor;
+
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: r.color,
+      color: bodyColor,
       roughness: 0.28,
       metalness: 0.08,
     });
@@ -188,20 +243,74 @@ export class RunnerVisuals {
     body.castShadow = true;
     bodyGroup.add(body);
 
-    // Rounded visor + eyes facing forward (+Z)
+    // Visor + eyes facing forward (+Z)
+    const visorKind = custom?.visor ?? 'classic';
     const visor = new THREE.Mesh(this.visorGeo, this.visorMat);
     visor.scale.set(1.02, 0.52, 0.62);
     visor.position.set(0, 0.24, 0.23);
     bodyGroup.add(visor);
 
-    const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
-    eyeL.position.set(-0.125, 0.25, 0.4);
-    const eyeR = new THREE.Mesh(this.eyeGeo, this.eyeMat);
-    eyeR.position.set(0.125, 0.25, 0.4);
-    bodyGroup.add(eyeL, eyeR);
+    if (visorKind === 'cyclops') {
+      const bigEye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), this.eyeMat);
+      bigEye.position.set(0, 0.25, 0.4);
+      bodyGroup.add(bigEye);
+    } else if (visorKind === 'shades') {
+      const lensMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.15, metalness: 0.5 });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.13, 0.08), lensMat);
+      bar.position.set(0, 0.25, 0.42);
+      bodyGroup.add(bar);
+    } else if (visorKind === 'star') {
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      const eyeL = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), starMat);
+      eyeL.position.set(-0.13, 0.25, 0.41);
+      const eyeR = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), starMat);
+      eyeR.position.set(0.13, 0.25, 0.41);
+      bodyGroup.add(eyeL, eyeR);
+    } else {
+      const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
+      eyeL.position.set(-0.125, 0.25, 0.4);
+      const eyeR = new THREE.Mesh(this.eyeGeo, this.eyeMat);
+      eyeR.position.set(0.125, 0.25, 0.4);
+      bodyGroup.add(eyeL, eyeR);
+    }
+
+    // Optional hat / accessory
+    const hatKind = custom?.hat ?? 'none';
+    if (hatKind === 'cap') {
+      const capMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+      dome.position.set(0, 0.52, 0);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.34), capMat);
+      brim.position.set(0, 0.54, 0.28);
+      bodyGroup.add(dome, brim);
+    } else if (hatKind === 'antenna') {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 8), this.packMat);
+      stem.position.set(0, 0.78, 0);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0x06d6a0 }));
+      tip.position.set(0, 0.98, 0);
+      bodyGroup.add(stem, tip);
+    } else if (hatKind === 'horns') {
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3 });
+      const hornGeo = new THREE.ConeGeometry(0.1, 0.34, 8);
+      const hL = new THREE.Mesh(hornGeo, hornMat);
+      hL.position.set(-0.24, 0.72, 0);
+      hL.rotation.z = 0.42;
+      const hR = new THREE.Mesh(hornGeo, hornMat);
+      hR.position.set(0.24, 0.72, 0);
+      hR.rotation.z = -0.42;
+      bodyGroup.add(hL, hR);
+    } else if (hatKind === 'halo') {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.055, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffe066 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, 0.88, 0);
+      bodyGroup.add(halo);
+    }
 
     // Gripping hands reaching inward toward the wall (+X) and little running feet
-    const accentMat = new THREE.MeshStandardMaterial({ color: r.accentColor, roughness: 0.32 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.32 });
     const handTop = new THREE.Mesh(this.handGeo, accentMat);
     handTop.position.set(0.36, 0.1, 0.16);
     const handBot = new THREE.Mesh(this.handGeo, accentMat);
@@ -229,10 +338,18 @@ export class RunnerVisuals {
     flameGroup.position.set(-0.34, -0.26, -0.16);
     flameGroup.visible = false;
 
-    const flameOuter = new THREE.Mesh(this.flameGeo, this.flameMat);
+    const flameDef = CUSTOM_FLAMES.find((f) => f.id === custom?.flame) ?? CUSTOM_FLAMES[0];
+    const flameOuterMat = custom
+      ? new THREE.MeshBasicMaterial({ color: flameDef.outer })
+      : this.flameMat;
+    const flameCoreMat = custom
+      ? new THREE.MeshBasicMaterial({ color: flameDef.inner })
+      : this.flameCoreMat;
+
+    const flameOuter = new THREE.Mesh(this.flameGeo, flameOuterMat);
     flameOuter.rotation.x = Math.PI;
     flameOuter.position.y = -0.26;
-    const flameCore = new THREE.Mesh(this.flameCoreGeo, this.flameCoreMat);
+    const flameCore = new THREE.Mesh(this.flameCoreGeo, flameCoreMat);
     flameCore.rotation.x = Math.PI;
     flameCore.position.y = -0.17;
     flameGroup.add(flameOuter, flameCore);
@@ -254,7 +371,7 @@ export class RunnerVisuals {
 
     let badgeSprite: THREE.Sprite | null = null;
     if (!r.isBot) {
-      badgeSprite = this.createBadgeSprite(r.name, r.color);
+      badgeSprite = this.createBadgeSprite(r.name, bodyColor);
       badgeSprite.position.set(0, 1.52, 0);
       root.add(badgeSprite);
     }
@@ -281,6 +398,7 @@ export class RunnerVisuals {
       badgeSprite,
       emoteSprite,
       lastEmote: null,
+      customKey,
     };
   }
 

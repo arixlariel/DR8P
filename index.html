@@ -178,7 +178,7 @@
               <span class="stat-icon-badge mode-medallion badge-amber" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path
-                    d="M4 17h16M5 14l2-7 5 3.5L17 7l2 7H5z"
+                    d="M4 17h16l-1.5-9-4.5 4L12 6l-2 6-4.5-4L4 17z"
                     fill="none"
                     stroke="currentColor"
                     stroke-width="2.2"
@@ -270,6 +270,30 @@
             <button id="btn-start-local" type="button" class="cta-btn">
               ¡EMPEZAR!
             </button>
+          </section>
+
+          <button id="btn-toggle-customize" type="button" class="customize-toggle-btn">
+            <span id="customize-preview-dot" class="customize-preview-dot"></span>
+            <span>Personalizar Personaje</span>
+          </button>
+
+          <section id="customize-panel" class="customize-panel hidden" aria-label="Personalizar personaje">
+            <div class="custom-row">
+              <span class="custom-label">Color</span>
+              <div id="custom-colors" class="custom-pills"></div>
+            </div>
+            <div class="custom-row">
+              <span class="custom-label">Sombrero</span>
+              <div id="custom-hats" class="custom-pills"></div>
+            </div>
+            <div class="custom-row">
+              <span class="custom-label">Visor</span>
+              <div id="custom-visors" class="custom-pills"></div>
+            </div>
+            <div class="custom-row">
+              <span class="custom-label">Llama</span>
+              <div id="custom-flames" class="custom-pills"></div>
+            </div>
           </section>
 
           <div class="debug-round-bar">

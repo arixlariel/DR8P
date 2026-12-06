@@ -1,4 +1,11 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
+import {
+  CUSTOM_COLORS,
+  CUSTOM_FLAMES,
+  CUSTOM_HATS,
+  CUSTOM_VISORS,
+  type PlayerCustomization,
+} from '../core/customization';
 import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
 import { isTouchDevice, type InputManager } from '../input/InputManager';
 
@@ -9,23 +16,12 @@ export interface UICallbacks {
   onToggleMute: () => boolean;
   onChangeVolume: (vol01: number) => void;
   onSendEmote: (emoteIndex: number) => void;
+  onChangeCustomization: (custom: PlayerCustomization) => void;
 }
 
 const ICON_SPEAKER_HIGH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 const ICON_SPEAKER_LOW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 const ICON_SPEAKER_MUTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M21 9l-6 6m0-6l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
-
-const STYLED_ROUND_HTML: Record<number, string> = {
-  8: 'och<span class="drp-num">8</span>',
-  7: 'sie<span class="drp-num">7</span>e',
-  6: 'sei<span class="drp-num">6</span>',
-  5: 'cin<span class="drp-num">5</span>o',
-  4: 'cuat<span class="drp-num">4</span>o',
-  3: 'tr<span class="drp-num">3</span>s',
-  2: 'do<span class="drp-num">2</span>',
-  1: '<span class="drp-num">1</span>no',
-  0: 'zer<span class="drp-num">0</span>',
-};
 
 export class UIManager {
   private readonly hudTop = document.getElementById('hud-top')!;
@@ -63,6 +59,13 @@ export class UIManager {
   private readonly endDistance = document.getElementById('end-distance')!;
   private readonly endAlive = document.getElementById('end-alive')!;
   private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
+  private readonly btnToggleCustomize = document.getElementById('btn-toggle-customize')!;
+  private readonly customizePreviewDot = document.getElementById('customize-preview-dot')!;
+  private readonly customizePanel = document.getElementById('customize-panel')!;
+  private readonly customColorsEl = document.getElementById('custom-colors')!;
+  private readonly customHatsEl = document.getElementById('custom-hats')!;
+  private readonly customVisorsEl = document.getElementById('custom-visors')!;
+  private readonly customFlamesEl = document.getElementById('custom-flames')!;
   private readonly btnContinueEndless = document.getElementById('btn-continue-endless')!;
   private readonly btnPlayAgain = document.getElementById('btn-play-again')!;
   private readonly btnEndMenu = document.getElementById('btn-end-menu')!;
@@ -81,7 +84,8 @@ export class UIManager {
     private readonly callbacks: UICallbacks,
     private readonly input: InputManager,
     initialVolume01: number,
-    initialMuted: boolean
+    initialMuted: boolean,
+    private customization: PlayerCustomization
   ) {
     if (this.touchMode) {
       document.documentElement.classList.add('is-touch');
@@ -89,6 +93,7 @@ export class UIManager {
     }
     this.bindEvents();
     this.renderLocalKeyTest();
+    this.renderCustomizePanel();
     this.renderEmoteBar();
     this.syncAudioUI(initialVolume01, initialMuted);
   }
@@ -102,6 +107,10 @@ export class UIManager {
     this.btnDebugRound.addEventListener('click', () => {
       this.debugStartMap = this.debugStartMap <= 0 ? 8 : this.debugStartMap - 1;
       this.btnDebugRound.textContent = `Debug Ronda: ${this.debugStartMap}`;
+    });
+
+    this.btnToggleCustomize.addEventListener('click', () => {
+      this.customizePanel.classList.toggle('hidden');
     });
 
     document.getElementById('btn-mode-local')!.addEventListener('click', () => {
@@ -198,6 +207,62 @@ export class UIManager {
       slider.style.setProperty('--attr-max', slider.max || '100');
       slider.style.setProperty('--control-value', String(muted ? 0 : pct));
     }
+  }
+
+  private renderCustomizePanel(): void {
+    this.customizePreviewDot.style.background = this.customization.cssColor;
+
+    this.customColorsEl.innerHTML = '';
+    for (const c of CUSTOM_COLORS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `custom-swatch ${this.customization.color === c.color ? 'active' : ''}`;
+      btn.style.background = c.cssColor;
+      btn.title = c.label;
+      btn.setAttribute('aria-label', c.label);
+      btn.addEventListener('click', () => {
+        this.customization = {
+          ...this.customization,
+          color: c.color,
+          accentColor: c.accentColor,
+          cssColor: c.cssColor,
+        };
+        this.callbacks.onChangeCustomization(this.customization);
+        this.renderCustomizePanel();
+      });
+      this.customColorsEl.appendChild(btn);
+    }
+
+    const renderOptionPills = <T extends string>(
+      container: HTMLElement,
+      items: Array<{ id: T; label: string }>,
+      activeId: T,
+      onSelect: (id: T) => void
+    ) => {
+      container.innerHTML = '';
+      for (const item of items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `custom-pill ${activeId === item.id ? 'active' : ''}`;
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => {
+          onSelect(item.id);
+          this.callbacks.onChangeCustomization(this.customization);
+          this.renderCustomizePanel();
+        });
+        container.appendChild(btn);
+      }
+    };
+
+    renderOptionPills(this.customHatsEl, CUSTOM_HATS, this.customization.hat, (hat) => {
+      this.customization = { ...this.customization, hat };
+    });
+    renderOptionPills(this.customVisorsEl, CUSTOM_VISORS, this.customization.visor, (visor) => {
+      this.customization = { ...this.customization, visor };
+    });
+    renderOptionPills(this.customFlamesEl, CUSTOM_FLAMES, this.customization.flame, (flame) => {
+      this.customization = { ...this.customization, flame };
+    });
   }
 
   private renderLocalKeyTest(): void {
@@ -456,7 +521,7 @@ export class UIManager {
         (snap.mode === 'tournament' || snap.mode === 'local');
       this.endIcon.classList.toggle('hidden', !won);
       if (won) {
-        this.endIcon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 14l2-7 5 3.5L17 7l2 7H5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        this.endIcon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-1.5-9-4.5 4L12 6l-2 6-4.5-4L4 17z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       }
 
       this.endTitle.classList.remove('is-drp');
@@ -472,7 +537,7 @@ export class UIManager {
           this.endSubtitle.classList.remove('hidden');
         } else {
           this.endTitle.classList.add('is-drp');
-          this.endTitle.innerHTML = STYLED_ROUND_HTML[snap.mapNumber] ?? String(snap.mapNumber);
+          this.endTitle.innerHTML = `DR<span class="drp-num">${snap.mapNumber}</span>P`;
           this.endSubtitle.classList.add('hidden');
         }
       } else if (won) {
@@ -481,7 +546,7 @@ export class UIManager {
         this.endSubtitle.classList.remove('hidden');
       } else {
         this.endTitle.classList.add('is-drp');
-        this.endTitle.innerHTML = STYLED_ROUND_HTML[snap.mapNumber] ?? String(snap.mapNumber);
+        this.endTitle.innerHTML = `DR<span class="drp-num">${snap.mapNumber}</span>P`;
         this.endSubtitle.classList.add('hidden');
       }
 

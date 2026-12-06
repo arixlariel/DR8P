@@ -13,6 +13,12 @@ import {
   getRound0Stage,
   getRoundConfig,
 } from './constants';
+import {
+  getDefaultCustomization,
+  loadCustomization,
+  saveCustomization,
+  type PlayerCustomization,
+} from './customization';
 import { generateRoundObstacles } from './obstacles';
 import { stepRunner } from './physics';
 import { getStartS, getTrackLength, wrapS } from './track';
@@ -63,6 +69,7 @@ export class GameSimulation {
     tournamentWins: 0,
     bestRound: 8,
   };
+  public p1Customization: PlayerCustomization = getDefaultCustomization();
 
   private events: SimEvent[] = [];
   private lastDeadHumanName: string | null = null;
@@ -72,8 +79,21 @@ export class GameSimulation {
   constructor(loadStorage = true) {
     if (loadStorage) {
       this.highScores = this.loadHighScores();
+      this.p1Customization = loadCustomization();
     }
     this.startMenuDemo();
+  }
+
+  public setP1Customization(custom: PlayerCustomization, save = true): void {
+    this.p1Customization = { ...custom };
+    if (save) {
+      saveCustomization(this.p1Customization);
+    }
+    const p1 = this.runners.find((r) => !r.isBot && r.playerIndex === 0);
+    if (p1) {
+      p1.color = this.p1Customization.color;
+      p1.accentColor = this.p1Customization.accentColor;
+    }
   }
 
   public startMenuDemo(): void {
@@ -571,7 +591,10 @@ export class GameSimulation {
       name: r.name,
       playerIndex: r.playerIndex,
       keyLabel: r.keyLabel,
-      cssColor: LOCAL_PLAYER_PRESETS[r.playerIndex]?.cssColor ?? '#ffffff',
+      cssColor:
+        r.playerIndex === 0
+          ? this.p1Customization.cssColor
+          : (LOCAL_PLAYER_PRESETS[r.playerIndex]?.cssColor ?? '#ffffff'),
       alive: r.status !== 'eliminated',
       status: r.status,
       elimReason: r.elimReason,
@@ -637,14 +660,16 @@ export class GameSimulation {
     overrideName?: string
   ): RunnerState {
     const preset = LOCAL_PLAYER_PRESETS[playerIndex] ?? LOCAL_PLAYER_PRESETS[0];
+    const color = playerIndex === 0 ? this.p1Customization.color : preset.color;
+    const accentColor = playerIndex === 0 ? this.p1Customization.accentColor : preset.accentColor;
     const slotOffset = ((playerIndex - (totalCount - 1) * 0.5) / Math.max(1, totalCount)) * 10.5;
     return {
       id: `p${playerIndex + 1}`,
       name: overrideName ?? preset.name,
       isBot: false,
       playerIndex,
-      color: preset.color,
-      accentColor: preset.accentColor,
+      color,
+      accentColor,
       keyLabel: preset.keyDisplay,
       status: 'dropping',
       elimReason: null,

@@ -49,12 +49,12 @@ export function generateRoundObstacles(
 
   const slotSize = usableLength / targetCount;
 
-  // Build available obstacle pool unlocked by round
+  // Build available obstacle pool unlocked by map number (6: laser, 4: pendulum, 2: spike_bar)
   const pool: ObstacleKind[] = ['saw', 'piston'];
-  if (round <= 4) pool.push('bumper');
-  if (round >= 2) pool.push('laser');
-  if (round >= 3) pool.push('pendulum');
-  if (round >= 4) pool.push('spike_bar');
+  if (mapNumber >= 5) pool.push('bumper');
+  if (mapNumber <= 6) pool.push('laser');
+  if (mapNumber <= 4) pool.push('pendulum');
+  if (mapNumber <= 2) pool.push('spike_bar');
 
   for (let i = 0; i < targetCount; i++) {
     const jitter = (rng() - 0.5) * slotSize * 0.34;

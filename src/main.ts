@@ -58,6 +58,9 @@ const ui = new UIManager(
       sound.unlock();
       sound.setVolume(vol01);
     },
+    onChangeCustomization: (custom) => {
+      sim.setP1Customization(custom);
+    },
     onSendEmote: (emoteIndex) => {
       if (sim.phase === 'menu') return;
       sound.unlock();
@@ -81,7 +84,8 @@ const ui = new UIManager(
   },
   input,
   sound.getVolume(),
-  sound.isMuted()
+  sound.isMuted(),
+  sim.p1Customization
 );
 
 input.setOnEmote((emoteIndex) => {
@@ -167,7 +171,7 @@ function animate(now: number): void {
   sceneManager.update(frameDt, totalElapsed);
   trackMesh.update(frameDt, sim.wallHeight, totalElapsed);
   obstacleVisuals.update(sim.simTime);
-  runnerVisuals.sync(sim.runners, totalElapsed, mapNumber);
+  runnerVisuals.sync(sim.runners, totalElapsed, mapNumber, sim.p1Customization);
   particles.update(frameDt);
 
   const pelotonS = sim.getPelotonCenterS();

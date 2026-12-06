@@ -466,10 +466,10 @@ export class TrackMesh {
     this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
 
     const clothPivot = new THREE.Group();
-    clothPivot.position.set(0, poleLen - 0.35, 0);
-    // Rotate flag cloth slightly more downward without changing the 45° pole inclination
-    clothPivot.rotation.z = 0.26;
-    clothPivot.rotation.x = 0.14;
+    clothPivot.position.set(0, poleLen - 0.3, 0);
+    // Cancel the 45° pole tilt so the flag cloth hangs straight down under gravity like a carried banner
+    clothPivot.rotation.x = -Math.PI * 0.23;
+    clothPivot.rotation.z = 0.06;
     angledRig.add(clothPivot);
 
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);

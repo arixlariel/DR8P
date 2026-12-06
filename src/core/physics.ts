@@ -105,8 +105,8 @@ export function stepRunner(
     if (runner.y > wallHeight) {
       runner.status = 'airborne';
       runner.vy = Math.max(runner.vy * 0.92, 7.6);
-      runner.outVel = 4.6;
-      runner.squashY = 1.28;
+      runner.outVel = 4.2;
+      runner.squashY = 1.18;
       result.launchedParabola = true;
     } else if (runner.y < BOTTOM_DEATH_Y && graceTimer <= 0) {
       eliminateRunner(runner, 'abyss', result);
@@ -124,10 +124,9 @@ export function stepRunner(
       runner.y = wallHeight;
       // Retain landing momentum: holding the button catches ~48% better than freefall
       runner.vy = runner.vy * (holdInput ? 0.52 : 0.85);
-      runner.outOffset = 0;
       runner.outVel = 0;
       runner.status = 'clinging';
-      runner.squashY = 0.72;
+      runner.squashY = 0.82;
       result.regrabbed = true;
     }
   }
