@@ -3,9 +3,12 @@ import { signedDeltaS } from './track';
 import type { ObstacleDef, RunnerState } from './types';
 
 /**
- * Computes AI hold input for a bot runner.
- * Looks ahead for the nearest obstacle, picks the safest lane (under, over, or parabola),
- * and introduces realistic skill variation so rounds naturally thin out the pack.
+ * Computes lively, expressive AI input for a bot runner.
+ * - Each bot follows a distinct cruising style (surfer, hopper, lowrider, weaver) and rides inertia
+ *   in waves rather than a flat line.
+ * - Bots deliberately use top-edge airborne parabolas to vault obstacles or show off on clear stretches.
+ * - Overall bot tenacity adapts to the player's `bestRound`: default pace thins bots around R3-R4,
+ *   scaling up smoothly as `bestRound` climbs.
  */
 export function computeBotInput(
   bot: RunnerState,
@@ -13,9 +16,49 @@ export function computeBotInput(
   speed: number,
   obstacles: ObstacleDef[],
   simTime: number,
-  dt: number
+  dt: number,
+  round = 1,
+  bestRound = 1
 ): boolean {
   if (bot.status === 'eliminated' || bot.status === 'dropping') {
+    return false;
+  }
+
+  // Adaptive boost: scales from 0 (bestRound <= 3) up to 1 (bestRound >= 9)
+  const adaptive = Math.min(1, Math.max(0, bestRound - 3) / 6);
+  const tierBoost =
+    bot.aiTier === 'rookie'
+      ? adaptive * 0.22
+      : bot.aiTier === 'mid'
+        ? adaptive * 0.18
+        : adaptive * 0.055;
+  const effectiveSkill = Math.min(0.985, bot.aiSkill + tierBoost);
+
+  // Timers tick smoothly every frame
+  if (bot.aiPlayfulHopTimer > 0) {
+    bot.aiPlayfulHopTimer = Math.max(0, bot.aiPlayfulHopTimer - dt);
+  }
+  if (bot.aiLapseDuration > 0) {
+    bot.aiLapseDuration = Math.max(0, bot.aiLapseDuration - dt);
+  } else {
+    bot.aiLapseTimer -= dt;
+    if (bot.aiLapseTimer <= 0) {
+      // Higher round & lower skill increase chance of a brief human-like misread
+      const lapseChance = Math.max(0.06, (1 - effectiveSkill) * 0.72 + (round - 1) * 0.035);
+      if (Math.random() < lapseChance * 0.45) {
+        bot.aiLapseDuration = 0.14 + (1 - effectiveSkill) * 0.24;
+      }
+      bot.aiLapseTimer = 1.4 + Math.random() * 2.2;
+    }
+  }
+
+  // While airborne, skilled bots hold input on descent to cushion landing momentum
+  if (bot.status === 'airborne') {
+    if (bot.vy < -1.5 && effectiveSkill > 0.55) {
+      bot.aiCachedHold = true;
+      return true;
+    }
+    bot.aiCachedHold = false;
     return false;
   }
 
@@ -23,58 +66,101 @@ export function computeBotInput(
   if (bot.aiDecisionTimer > 0) {
     return bot.aiCachedHold;
   }
-  bot.aiDecisionTimer = 0.045 + (1 - bot.aiSkill) * 0.065;
+  bot.aiDecisionTimer = 0.04 + (1 - effectiveSkill) * 0.055;
 
   const mySpeed = speed * bot.speedFactor;
-  let targetY = wallHeight * bot.aiHeightPref;
 
-  // Find closest obstacle ahead within lookahead window (needs ~1.1-1.5s to climb/drop safely)
+  // Dynamic wave-surfing base target (no robotic flat line!)
+  const styleBase =
+    bot.aiStyle === 'surfer'
+      ? 0.66
+      : bot.aiStyle === 'hopper'
+        ? 0.72
+        : bot.aiStyle === 'lowrider'
+          ? 0.34
+          : 0.52;
+  const wave =
+    Math.sin(simTime * bot.aiWanderFreq + bot.aiWanderPhase) * bot.aiWanderAmp * wallHeight;
+  let targetY = wallHeight * styleBase + wave;
+
+  // Find closest obstacle ahead within lookahead window
   let nearestObs: ObstacleDef | null = null;
   let nearestDist = Infinity;
-  const lookAheadDist = mySpeed * (1.0 + bot.aiSkill * 0.45);
+  const lookAheadDist = mySpeed * (0.95 + effectiveSkill * 0.52);
 
   for (let i = 0; i < obstacles.length; i++) {
     const obs = obstacles[i];
     const ds = signedDeltaS(bot.s, obs.s);
-    if (ds > -0.5 && ds < lookAheadDist && ds < nearestDist) {
+    if (ds > -0.4 && ds < lookAheadDist && ds < nearestDist) {
       nearestDist = ds;
       nearestObs = obs;
     }
   }
 
-  if (nearestObs) {
+  // Trigger playful parabola hops on clear stretches
+  if (!nearestObs || nearestDist > mySpeed * 0.95) {
+    if (
+      bot.aiPlayfulHopTimer <= 0 &&
+      (bot.aiStyle === 'hopper' || (bot.aiStyle === 'surfer' && Math.random() < 0.025)) &&
+      Math.random() < (bot.aiStyle === 'hopper' ? 0.065 : 0.02)
+    ) {
+      bot.aiPlayfulHopTimer = 0.55;
+    }
+  }
+
+  if (bot.aiPlayfulHopTimer > 0 && (!nearestObs || nearestDist > mySpeed * 0.7)) {
+    // Climb deliberately over the top rim for a fun parabola!
+    targetY = wallHeight + 1.35;
+  } else if (nearestObs) {
     const timeToHit = Math.max(0, nearestDist / mySpeed);
     const futureObsY = evaluateObstacleY(nearestObs, simTime + timeToHit);
-    const safeClear = nearestObs.halfHeightY + 1.25;
+    const safeClear = nearestObs.halfHeightY + 1.15;
 
     const topClearY = futureObsY + safeClear;
     const bottomClearY = futureObsY - safeClear;
 
-    const canGoUnder = bottomClearY >= 0.75;
-    const canGoOverOnWall = topClearY <= wallHeight - 0.35;
+    const canGoUnder = bottomClearY >= 0.78;
+    const canGoOverOnWall = topClearY <= wallHeight - 0.3;
 
+    // Style bias: lowriders love ducking under, hoppers/surfers love going over or vaulting
     if (canGoUnder && canGoOverOnWall) {
-      targetY =
-        Math.abs(bot.y - topClearY) <= Math.abs(bot.y - bottomClearY) ? topClearY : bottomClearY;
+      if (bot.aiStyle === 'lowrider' && bottomClearY >= 1.0) {
+        targetY = bottomClearY;
+      } else if (bot.aiStyle === 'hopper' && topClearY > wallHeight * 0.65 && nearestDist < mySpeed * 0.65) {
+        targetY = wallHeight + 1.25; // Parabola vault!
+      } else {
+        targetY =
+          Math.abs(bot.y - topClearY) <= Math.abs(bot.y - bottomClearY) ? topClearY : bottomClearY;
+      }
     } else if (canGoOverOnWall) {
       targetY = topClearY;
     } else if (canGoUnder) {
-      targetY = bottomClearY;
+      // Sometimes hoppers/aces parabola-vault instead of diving low
+      if ((bot.aiStyle === 'hopper' || effectiveSkill > 0.82) && bot.y > wallHeight * 0.55 && Math.random() < 0.35) {
+        targetY = wallHeight + 1.25;
+      } else {
+        targetY = bottomClearY;
+      }
     } else {
-      // Thin wall: skilled bots intentionally launch a parabola over the top!
-      targetY = bot.aiSkill > 0.68 ? wallHeight + 1.15 : wallHeight * 0.78;
+      // Thin wall: skilled/hopper bots vault over via parabola!
+      targetY = effectiveSkill > 0.56 ? wallHeight + 1.25 : wallHeight * 0.76;
     }
   }
 
-  // Clamp safe wall bounds unless aiming for parabola
+  // Clamp bottom safety margin so cruising waves never casually fall off
   if (targetY < 0.85) targetY = 0.85;
 
-  // Imperfect perception based on aiSkill
-  const noise = (1 - bot.aiSkill) * 0.7 * Math.sin(simTime * 3.7 + bot.aiHeightPref * 10);
-  const desiredY = targetY + noise;
+  // Brief human-like lapse: momentarily drift or react slightly off-target
+  if (bot.aiLapseDuration > 0) {
+    const lapseDir = Math.sin(bot.aiWanderPhase * 3 + simTime * 2) >= 0 ? 1 : -1;
+    targetY += lapseDir * (1.2 + (1 - effectiveSkill) * 1.4);
+  }
 
-  // Predictive PD-like hold decision accounting for current vy
-  const projectedY = bot.y + bot.vy * 0.18;
+  const jitter = (1 - effectiveSkill) * 0.55 * Math.sin(simTime * 4.3 + bot.aiWanderPhase);
+  const desiredY = targetY + jitter;
+
+  // Predictive inertia hold decision
+  const projectedY = bot.y + bot.vy * 0.17;
   const hold = projectedY < desiredY;
 
   bot.aiCachedHold = hold;

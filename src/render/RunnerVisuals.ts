@@ -9,11 +9,14 @@ interface RunnerMeshEntry {
   flameMesh: THREE.Mesh;
   crownMesh: THREE.Mesh;
   badgeSprite: THREE.Sprite | null;
+  emoteSprite: THREE.Sprite;
+  lastEmote: string | null;
 }
 
 export class RunnerVisuals {
   public readonly group = new THREE.Group();
   private entries = new Map<string, RunnerMeshEntry>();
+  private emoteTextures = new Map<string, THREE.CanvasTexture>();
 
   private readonly bodyGeo = new THREE.CapsuleGeometry(0.42, 0.46, 6, 12);
   private readonly visorGeo = new THREE.BoxGeometry(0.52, 0.24, 0.34);
@@ -124,6 +127,23 @@ export class RunnerVisuals {
       if (entry.badgeSprite) {
         entry.badgeSprite.visible = r.status !== 'eliminated';
       }
+
+      if (r.activeEmote && r.activeEmoteTimer > 0) {
+        if (entry.lastEmote !== r.activeEmote) {
+          entry.lastEmote = r.activeEmote;
+          (entry.emoteSprite.material as THREE.SpriteMaterial).map = this.getEmoteTexture(r.activeEmote);
+          (entry.emoteSprite.material as THREE.SpriteMaterial).needsUpdate = true;
+        }
+        entry.emoteSprite.visible = true;
+        const life = 1.55 - r.activeEmoteTimer;
+        const pop = life < 0.16 ? 0.5 + (life / 0.16) * 0.72 : 1.0 + Math.sin(life * 8) * 0.06;
+        const fadeOut = r.activeEmoteTimer < 0.25 ? r.activeEmoteTimer / 0.25 : 1;
+        entry.emoteSprite.scale.set(1.45 * pop, 1.45 * pop, 1);
+        (entry.emoteSprite.material as THREE.SpriteMaterial).opacity = fadeOut;
+        entry.emoteSprite.position.y = (r.isBot ? 1.55 : 2.55) + Math.min(0.45, life * 0.45);
+      } else {
+        entry.emoteSprite.visible = false;
+      }
     }
   }
 
@@ -184,7 +204,52 @@ export class RunnerVisuals {
       root.add(badgeSprite);
     }
 
-    return { root, bodyGroup, flameMesh, crownMesh, badgeSprite };
+    const emoteMat = new THREE.SpriteMaterial({
+      transparent: true,
+      depthTest: false,
+    });
+    const emoteSprite = new THREE.Sprite(emoteMat);
+    emoteSprite.visible = false;
+    emoteSprite.renderOrder = 25;
+    root.add(emoteSprite);
+
+    return {
+      root,
+      bodyGroup,
+      flameMesh,
+      crownMesh,
+      badgeSprite,
+      emoteSprite,
+      lastEmote: null,
+    };
+  }
+
+  private getEmoteTexture(emoji: string): THREE.CanvasTexture {
+    const existing = this.emoteTextures.get(emoji);
+    if (existing) return existing;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.beginPath();
+    ctx.arc(64, 64, 52, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(18, 22, 42, 0.24)';
+    ctx.stroke();
+
+    ctx.font = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 64, 68);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    this.emoteTextures.set(emoji, tex);
+    return tex;
   }
 
   private createBadgeSprite(label: string, colorHex: number): THREE.Sprite {

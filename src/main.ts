@@ -53,9 +53,57 @@ const ui = new UIManager(
       sound.unlock();
       return sound.toggleMute();
     },
+    onChangeVolume: (vol01) => {
+      sound.unlock();
+      sound.setVolume(vol01);
+    },
+    onSendEmote: (emoteIndex) => {
+      if (sim.phase === 'menu') return;
+      sound.unlock();
+      if (sim.sendEmote('p1', emoteIndex)) {
+        sound.playEmotePop(true);
+        const p1 = sim.runners.find((r) => r.id === 'p1');
+        if (p1) {
+          ui.handleEvents([
+            {
+              type: 'emote',
+              runnerId: p1.id,
+              senderName: p1.name,
+              emoji: p1.activeEmote ?? '🔥',
+              color: p1.color,
+              isHuman: true,
+            },
+          ]);
+        }
+      }
+    },
   },
-  input
+  input,
+  sound.getVolume(),
+  sound.isMuted()
 );
+
+input.setOnEmote((emoteIndex) => {
+  if (sim.phase === 'menu') return;
+  sound.unlock();
+  ui.pulseEmoteButton(emoteIndex);
+  if (sim.sendEmote('p1', emoteIndex)) {
+    sound.playEmotePop(true);
+    const p1 = sim.runners.find((r) => r.id === 'p1');
+    if (p1) {
+      ui.handleEvents([
+        {
+          type: 'emote',
+          runnerId: p1.id,
+          senderName: p1.name,
+          emoji: p1.activeEmote ?? '🔥',
+          color: p1.color,
+          isHuman: true,
+        },
+      ]);
+    }
+  }
+});
 
 window.addEventListener('resize', () => {
   sceneManager.resize(window.innerWidth, window.innerHeight);
@@ -83,6 +131,7 @@ function animate(now: number): void {
     if (events.length > 0) {
       particles.emitFromEvents(events);
       sound.handleEvents(events);
+      ui.handleEvents(events);
       for (const ev of events) {
         if (ev.type === 'grab' && ev.isHuman) {
           cameraRig.triggerShake(0.22);
@@ -97,7 +146,6 @@ function animate(now: number): void {
     accumulator -= FIXED_DT;
   }
 
-  // Sync palette & round obstacles
   if (sim.paletteIndex !== lastPaletteIndex) {
     lastPaletteIndex = sim.paletteIndex;
     sceneManager.setPalette(sim.paletteIndex);
@@ -110,7 +158,6 @@ function animate(now: number): void {
     obstacleVisuals.rebuild(sim.obstacles, sim.targetWallHeight, obsKey);
   }
 
-  // Visual updates
   input.setGameplayActive(sim.phase === 'drop_in' || sim.phase === 'racing');
   sceneManager.update(frameDt, totalElapsed);
   trackMesh.update(frameDt, sim.wallHeight);

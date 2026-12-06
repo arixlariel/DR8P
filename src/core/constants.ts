@@ -22,6 +22,23 @@ export const ROUND_CLEAR_DURATION = 1.45;
 export const DROP_GRACE_DURATION = 0.45;
 export const TOURNAMENT_BOT_TOTAL = 20;
 
+export interface EmoteDef {
+  keyNum: number;
+  code: string;
+  numpadCode: string;
+  emoji: string;
+  label: string;
+}
+
+export const EMOTES: EmoteDef[] = [
+  { keyNum: 1, code: 'Digit1', numpadCode: 'Numpad1', emoji: '🔥', label: 'Fuego' },
+  { keyNum: 2, code: 'Digit2', numpadCode: 'Numpad2', emoji: '😂', label: 'Risa' },
+  { keyNum: 3, code: 'Digit3', numpadCode: 'Numpad3', emoji: '😱', label: 'Susto' },
+  { keyNum: 4, code: 'Digit4', numpadCode: 'Numpad4', emoji: '👑', label: 'Corona' },
+  { keyNum: 5, code: 'Digit5', numpadCode: 'Numpad5', emoji: '💀', label: 'Calavera' },
+  { keyNum: 6, code: 'Digit6', numpadCode: 'Numpad6', emoji: '🚀', label: 'Cohete' },
+];
+
 export const LOCAL_PLAYER_PRESETS: PlayerPreset[] = [
   {
     index: 0,

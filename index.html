@@ -3,14 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-    <title>EIGHT DROP — 3D Figure-8 Arcade</title>
+    <title>DR8P</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
-    <div id="game-canvas-host" aria-label="Escena 3D del juego"></div>
+    <div id="game-canvas-host" aria-label="Escena 3D de DR8P"></div>
 
     <div id="ui-layer">
       <!-- Top In-Game HUD -->
       <header id="hud-top" class="hud-top hidden">
+        <div class="hud-brand">DR8P</div>
+
         <div class="hud-pill hud-round">
           <span class="hud-label">RONDA</span>
           <strong id="hud-round-val" class="hud-value">1</strong>
@@ -18,7 +26,7 @@
 
         <div class="hud-pill hud-wall">
           <div class="hud-wall-head">
-            <span class="hud-label">ALTURA PARED</span>
+            <span class="hud-label">PARED</span>
             <strong id="hud-wall-val" class="hud-value">12.0m</strong>
           </div>
           <div class="wall-bar-track">
@@ -37,68 +45,192 @@
         </div>
 
         <div class="hud-actions">
-          <button id="btn-mute" type="button" class="icon-btn" aria-label="Silenciar audio" title="Audio">
-            🔊
-          </button>
-          <button id="btn-back-menu" type="button" class="icon-btn" aria-label="Volver al menú" title="Menú">
-            ✕
+          <div class="audio-pill audio-pill-hud" aria-label="Control de volumen">
+            <button
+              id="btn-hud-mute"
+              type="button"
+              class="audio-mute-btn"
+              aria-label="Silenciar o activar audio"
+              title="Silenciar / Activar audio"
+            ></button>
+            <input
+              id="slider-hud-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="70"
+              aria-label="Volumen del juego"
+            />
+          </div>
+
+          <button
+            id="btn-back-menu"
+            type="button"
+            class="icon-btn"
+            aria-label="Volver al menú"
+            title="Volver al menú"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M18 6L6 18M6 6l12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.6"
+                stroke-linecap="round"
+              />
+            </svg>
           </button>
         </div>
       </header>
+
+      <!-- Floating Emote Stream (from humans & bots) -->
+      <aside id="emote-feed" class="emote-feed hidden" aria-live="polite" aria-label="Reacciones"></aside>
 
       <!-- Dynamic Center Callout -->
       <div id="center-callout" class="center-callout hidden" aria-live="polite"></div>
 
       <!-- Bottom HUD Strip -->
       <footer id="hud-bottom" class="hud-bottom hidden">
-        <div id="solo-hint" class="solo-hint hidden">
-          Mantén <kbd>ESPACIO</kbd> o <kbd>CLICK</kbd> para subir · Suelta para caer · ¡Salta por arriba en parábola!
+        <div class="hud-bottom-left">
+          <div id="solo-hint" class="solo-hint hidden">
+            Mantén <kbd>ESPACIO</kbd> o <kbd>CLICK</kbd> para subir · Suelta para caer
+          </div>
+          <div id="local-roster" class="local-roster hidden"></div>
         </div>
-        <div id="local-roster" class="local-roster hidden"></div>
+
+        <div id="emote-bar" class="emote-bar" aria-label="Enviar reacción"></div>
       </footer>
 
       <!-- Main Menu Overlay -->
       <main id="menu-screen" class="menu-screen">
         <div class="menu-card">
-          <div class="brand-badge">ARCADE 3D · FIGURA EN 8</div>
-          <h1 class="game-title">EIGHT DROP</h1>
-          <p class="game-subtitle">
-            Cae desde el cielo, agárrate al muro exterior del 8 y sobrevive mientras la pared se encoge en cada ronda.
-          </p>
+          <div class="menu-header-bar">
+            <div class="menu-audio-wrap">
+              <div class="audio-pill" aria-label="Control de volumen">
+                <button
+                  id="btn-menu-mute"
+                  type="button"
+                  class="audio-mute-btn"
+                  aria-label="Silenciar o activar audio"
+                  title="Silenciar / Activar audio"
+                ></button>
+                <input
+                  id="slider-menu-volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="70"
+                  aria-label="Volumen del juego"
+                />
+                <span id="menu-volume-pct" class="audio-pct">70%</span>
+              </div>
+            </div>
+          </div>
+
+          <h1 class="game-title">DR8P</h1>
 
           <div class="records-row">
-            <div class="record-chip">
-              <span>🏆 Torneos Ganados</span>
-              <strong id="rec-wins">0</strong>
+            <div class="stat-medallion stat-wins">
+              <div class="stat-icon-badge badge-gold" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M7 4h10v5a5 5 0 0 1-10 0V4zm-3 2h3v3a3 3 0 0 1-3-3zm16 0h-3v3a3 3 0 0 0 3-3zM12 14v4m-4 2h8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+              <div class="stat-copy">
+                <span class="stat-label">Torneos Ganados</span>
+                <strong id="rec-wins" class="stat-num">0</strong>
+              </div>
             </div>
-            <div class="record-chip">
-              <span>🔥 Mejor Supervivencia</span>
-              <strong id="rec-survival">Ronda 1</strong>
+
+            <div class="stat-medallion stat-best">
+              <div class="stat-icon-badge badge-coral" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 3l2.6 5.4 6 .8-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.8L12 3z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+              <div class="stat-copy">
+                <span class="stat-label">Mejor Ronda</span>
+                <strong id="rec-best-round" class="stat-num">Ronda 1</strong>
+              </div>
             </div>
           </div>
 
           <section class="mode-grid" aria-label="Modos de juego">
-            <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-primary">
-              <span class="mode-emoji">👑</span>
+            <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-tournament">
+              <span class="mode-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M3 18h18M4 15l2-8 6 4 6-4 2 8H4z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
               <span class="mode-meta">
                 <strong>Torneo vs Bots</strong>
-                <small>20 participantes · Eliminación progresiva</small>
+                <small>20 corredores · El último en pie gana</small>
               </span>
-            </button>
-
-            <button id="btn-mode-survival" type="button" class="mode-btn mode-btn-accent">
-              <span class="mode-emoji">⚡</span>
-              <span class="mode-meta">
-                <strong>Supervivencia Solo</strong>
-                <small>Rondas infinitas · Bate tu récord</small>
+              <span class="mode-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M9 6l6 6-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
               </span>
             </button>
 
             <button id="btn-mode-local" type="button" class="mode-btn mode-btn-local">
-              <span class="mode-emoji">🎮</span>
+              <span class="mode-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M6 9h12a4 4 0 0 1 3.8 5.2l-1 3A2.5 2.5 0 0 1 18.4 19a2.4 2.4 0 0 1-2-.9L14.8 16H9.2l-1.6 2.1a2.4 2.4 0 0 1-2 .9 2.5 2.5 0 0 1-2.4-1.8l-1-3A4 4 0 0 1 6 9zm2.5 2.5v3M7 13h3m5.5-1h.01M17.5 14h.01"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
               <span class="mode-meta">
                 <strong>Multijugador Local</strong>
                 <small>2 a 6 jugadores en un teclado</small>
+              </span>
+              <span class="mode-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M9 6l6 6-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
               </span>
             </button>
           </section>
@@ -107,7 +239,7 @@
           <section id="local-setup" class="local-setup hidden" aria-label="Configuración multijugador local">
             <div class="local-setup-head">
               <div>
-                <strong>Jugadores Locales</strong>
+                <span class="local-setup-label">Jugadores</span>
                 <div class="player-count-pills" id="player-count-pills">
                   <button type="button" class="count-pill active" data-count="2">2P</button>
                   <button type="button" class="count-pill" data-count="3">3P</button>
@@ -119,33 +251,23 @@
 
               <label class="bots-toggle">
                 <input id="toggle-local-bots" type="checkbox" checked />
-                <span>Rellenar con Bots</span>
+                <span>Con Bots</span>
               </label>
             </div>
 
-            <p class="key-test-note">Pulsa tu tecla ahora para probarla antes de empezar:</p>
             <div id="local-key-test" class="local-key-test"></div>
 
             <button id="btn-start-local" type="button" class="cta-btn">
               ¡EMPEZAR LOCAL!
             </button>
           </section>
-
-          <div class="menu-footer">
-            <button id="btn-open-controls" type="button" class="ghost-btn">
-              Cómo jugar y Controles
-            </button>
-            <button id="btn-menu-mute" type="button" class="ghost-btn">
-              Audio: Activado
-            </button>
-          </div>
         </div>
       </main>
 
       <!-- Game Over / Victory Overlay -->
       <section id="end-screen" class="end-screen hidden" aria-live="polite">
         <div class="end-card">
-          <div id="end-badge" class="brand-badge">FIN DE PARTIDA</div>
+          <div id="end-icon" class="end-icon" aria-hidden="true"></div>
           <h2 id="end-title" class="end-title">¡ELIMINADO!</h2>
           <p id="end-subtitle" class="end-subtitle"></p>
 
@@ -168,35 +290,12 @@
               Jugar de Nuevo (Espacio)
             </button>
             <button id="btn-end-menu" type="button" class="ghost-btn">
-              Volver al Menú
+              Menú Principal
             </button>
           </div>
         </div>
       </section>
     </div>
-
-    <!-- Native Accessible Controls Dialog -->
-    <dialog id="controls-dialog" closedby="any" aria-labelledby="controls-dialog-title">
-      <div class="dialog-shell">
-        <h1 id="controls-dialog-title">Cómo jugar a EIGHT DROP</h1>
-        <ul class="rules-list">
-          <li><strong>Cae y agárrate:</strong> Al inicio de cada ronda todos caen desde arriba sobre la pared exterior del circuito en 8.</li>
-          <li><strong>1 botón para sobrevivir:</strong> Mantén pulsado tu botón para subir por la pared; suéltalo para dejarte caer.</li>
-          <li><strong>Cuidado con el fondo:</strong> Si bajas del borde inferior caerás al vacío sin retorno.</li>
-          <li><strong>Parábola por arriba:</strong> Si subes por encima del borde superior saldrás volando en arco parabólico sin agarre hasta volver a caer al muro. ¡Úsalo para saltar obstáculos altos, pero prepárate para frenar la caída al aterrizar!</li>
-          <li><strong>Cada ronda es más extrema:</strong> La pared se vuelve cada vez más baja y la velocidad aumenta automáticamente.</li>
-        </ul>
-
-        <div class="controls-table">
-          <div><strong>1 Jugador:</strong> <kbd>Espacio</kbd>, <kbd>W</kbd>, <kbd>↑</kbd>, Click o Táctil</div>
-          <div><strong>Local 2–6P:</strong> <kbd>Q</kbd> (J1) · <kbd>C</kbd> (J2) · <kbd>B</kbd> (J3) · <kbd>M</kbd> (J4) · <kbd>P</kbd> (J5) · <kbd>Enter</kbd> (J6)</div>
-        </div>
-
-        <form method="dialog" class="dialog-actions">
-          <button type="submit" class="cta-btn" autofocus>¡Entendido!</button>
-        </form>
-      </div>
-    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

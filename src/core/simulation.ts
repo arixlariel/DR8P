@@ -4,6 +4,7 @@ import {
   BOT_PALETTE,
   DROP_GRACE_DURATION,
   DROP_IN_DURATION,
+  EMOTES,
   LOCAL_PLAYER_PRESETS,
   ROUND_CLEAR_DURATION,
   TOURNAMENT_BOT_TOTAL,
@@ -13,6 +14,8 @@ import { generateRoundObstacles } from './obstacles';
 import { stepRunner } from './physics';
 import { START_S, TRACK_LENGTH, wrapS } from './track';
 import type {
+  BotStyle,
+  BotTier,
   GameMode,
   GamePhase,
   GameSnapshot,
@@ -23,7 +26,10 @@ import type {
   SimEvent,
 } from './types';
 
-const STORAGE_KEY = 'eight_drop_highscores_v1';
+const STORAGE_KEY = 'dr8p_highscores_v1';
+const LEGACY_STORAGE_KEY = 'eight_drop_highscores_v1';
+
+const BOT_STYLES: BotStyle[] = ['surfer', 'hopper', 'lowrider', 'weaver'];
 
 export class GameSimulation {
   public mode: GameMode = 'tournament';
@@ -48,14 +54,14 @@ export class GameSimulation {
   public winnerColor: number | null = null;
 
   public highScores: HighScores = {
-    bestSurvivalRound: 1,
     tournamentWins: 0,
-    bestTournamentRound: 1,
+    bestRound: 1,
   };
 
   private events: SimEvent[] = [];
   private lastDeadHumanName: string | null = null;
   private lastDeadHumanColor: number | null = null;
+  private botEmoteGlobalCooldown = 0.8;
 
   constructor(loadStorage = true) {
     if (loadStorage) {
@@ -106,6 +112,7 @@ export class GameSimulation {
     this.lastDeadHumanName = null;
     this.lastDeadHumanColor = null;
     this.simTime = 0;
+    this.botEmoteGlobalCooldown = 1.0;
 
     const cfg = getRoundConfig(1);
     this.wallHeight = cfg.wallHeight;
@@ -115,9 +122,7 @@ export class GameSimulation {
     this.paletteIndex = cfg.paletteIndex;
 
     this.runners = [];
-    if (mode === 'survival') {
-      this.runners.push(this.createHumanRunner(0, 1, cfg.wallHeight, 'TÚ'));
-    } else if (mode === 'tournament') {
+    if (mode === 'tournament') {
       const total = TOURNAMENT_BOT_TOTAL;
       this.runners.push(this.createHumanRunner(0, total, cfg.wallHeight, 'TÚ'));
       for (let i = 1; i < total; i++) {
@@ -145,6 +150,38 @@ export class GameSimulation {
     this.beginRoundTransition(this.round + 1);
   }
 
+  /**
+   * Triggers an emoji reaction from a specific participant (human or bot).
+   */
+  public sendEmote(runnerId: string, emoteIndex: number): boolean {
+    const emote = EMOTES[emoteIndex];
+    if (!emote) return false;
+    const runner = this.runners.find((r) => r.id === runnerId);
+    if (!runner || runner.emoteCooldown > 0) return false;
+
+    runner.activeEmote = emote.emoji;
+    runner.activeEmoteTimer = 1.55;
+    runner.emoteCooldown = 0.28;
+
+    this.events.push({
+      type: 'emote',
+      runnerId: runner.id,
+      senderName: runner.name,
+      emoji: emote.emoji,
+      color: runner.color,
+      isHuman: !runner.isBot,
+    });
+    return true;
+  }
+
+  private tryBotEmote(runner: RunnerState, emoteIndex: number, minGlobalGap = 1.1): void {
+    if (this.phase === 'menu' || this.botEmoteGlobalCooldown > 0) return;
+    if (runner.emoteCooldown > 0) return;
+    if (this.sendEmote(runner.id, emoteIndex)) {
+      this.botEmoteGlobalCooldown = minGlobalGap;
+    }
+  }
+
   private beginDropInForRound(roundNum: number): void {
     const cfg = getRoundConfig(roundNum);
     this.round = roundNum;
@@ -153,6 +190,9 @@ export class GameSimulation {
     this.speed = cfg.speed;
     this.paletteIndex = cfg.paletteIndex;
     this.obstacles = generateRoundObstacles(roundNum, cfg.wallHeight, cfg.speed);
+
+    // Record bestRound ONLY if J1 (playerIndex === 0) is still alive in this round
+    this.recordP1Round(roundNum);
 
     const aliveRunners = this.runners.filter((r) => r.status !== 'eliminated');
     const count = aliveRunners.length;
@@ -187,11 +227,29 @@ export class GameSimulation {
       nextRound,
       nextWallHeight: nextCfg.wallHeight,
     });
+
+    // Celebratory bot emote on round clear
+    const aliveBots = this.runners.filter((r) => r.isBot && r.status !== 'eliminated');
+    if (aliveBots.length > 0 && Math.random() < 0.7) {
+      const lucky = aliveBots[Math.floor(Math.random() * aliveBots.length)];
+      this.tryBotEmote(lucky, Math.random() < 0.5 ? 0 : 3, 0.9);
+    }
   }
 
   public step(dt: number, inputs: ParticipantInput[]): SimEvent[] {
     this.events = [];
     this.simTime += dt;
+    this.botEmoteGlobalCooldown = Math.max(0, this.botEmoteGlobalCooldown - dt);
+
+    for (const r of this.runners) {
+      if (r.activeEmoteTimer > 0) {
+        r.activeEmoteTimer = Math.max(0, r.activeEmoteTimer - dt);
+        if (r.activeEmoteTimer === 0) r.activeEmote = null;
+      }
+      if (r.emoteCooldown > 0) {
+        r.emoteCooldown = Math.max(0, r.emoteCooldown - dt);
+      }
+    }
 
     const inputMap = new Map<string, boolean>();
     for (let i = 0; i < inputs.length; i++) {
@@ -199,9 +257,17 @@ export class GameSimulation {
     }
 
     if (this.phase === 'menu') {
-      // Attract mode: bots race endlessly around the figure-8, respawning if eliminated
       for (const r of this.runners) {
-        const hold = computeBotInput(r, this.wallHeight, this.speed, this.obstacles, this.simTime, dt);
+        const hold = computeBotInput(
+          r,
+          this.wallHeight,
+          this.speed,
+          this.obstacles,
+          this.simTime,
+          dt,
+          1,
+          4
+        );
         stepRunner(r, hold, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
         if (r.status === 'eliminated' && r.elimTime > 1.8) {
           r.status = 'dropping';
@@ -223,7 +289,6 @@ export class GameSimulation {
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       this.wallHeight = this.startShrinkHeight + (this.targetWallHeight - this.startShrinkHeight) * eased;
 
-      // Keep alive runners coasting forward smoothly while wall compresses
       for (const r of this.runners) {
         if (r.status !== 'eliminated') {
           r.s = wrapS(r.s + this.speed * 0.5 * r.speedFactor * dt);
@@ -240,7 +305,6 @@ export class GameSimulation {
     }
 
     if (this.phase === 'game_over') {
-      // Let remaining ragdolls finish tumbling
       for (const r of this.runners) {
         if (r.status === 'eliminated' && r.elimTime < 3.5) {
           stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
@@ -261,7 +325,16 @@ export class GameSimulation {
 
     for (const r of this.runners) {
       const hold = r.isBot
-        ? computeBotInput(r, this.wallHeight, this.speed, this.obstacles, this.simTime, dt)
+        ? computeBotInput(
+            r,
+            this.wallHeight,
+            this.speed,
+            this.obstacles,
+            this.simTime,
+            dt,
+            this.round,
+            this.highScores.bestRound
+          )
         : Boolean(inputMap.get(r.id));
 
       const res = stepRunner(
@@ -294,6 +367,9 @@ export class GameSimulation {
           color: r.color,
           isHuman: !r.isBot,
         });
+        if (r.isBot && Math.random() < 0.28) {
+          this.tryBotEmote(r, Math.random() < 0.65 ? 5 : 0, 1.35);
+        }
       }
       if (res.regrabbed) {
         this.events.push({
@@ -309,6 +385,8 @@ export class GameSimulation {
         if (!r.isBot) {
           this.lastDeadHumanName = r.name;
           this.lastDeadHumanColor = r.color;
+        } else if (Math.random() < 0.4) {
+          this.tryBotEmote(r, res.eliminatedReason === 'abyss' ? 2 : 4, 1.15);
         }
         this.events.push({
           type: 'eliminated',
@@ -319,6 +397,15 @@ export class GameSimulation {
           color: r.color,
           isHuman: !r.isBot,
         });
+      }
+    }
+
+    // Occasional playful mid-race emote from a bot
+    if (this.phase === 'racing' && this.botEmoteGlobalCooldown <= 0 && Math.random() < dt * 0.45) {
+      const aliveBots = this.runners.filter((r) => r.isBot && r.status !== 'eliminated');
+      if (aliveBots.length > 0) {
+        const picker = aliveBots[Math.floor(Math.random() * aliveBots.length)];
+        this.tryBotEmote(picker, Math.random() < 0.5 ? 1 : 0, 2.2);
       }
     }
 
@@ -353,10 +440,9 @@ export class GameSimulation {
       }
     }
 
-    // Check if the peloton completed 1 full lap around the figure-8
     const leadProgress = Math.max(...alive.map((r) => r.lapProgress));
     if (leadProgress >= TRACK_LENGTH) {
-      this.recordProgressScores();
+      this.recordP1Round(this.round);
       this.beginRoundTransition(this.round + 1);
     }
   }
@@ -365,7 +451,12 @@ export class GameSimulation {
     this.phase = 'game_over';
     this.winnerName = winnerName;
     this.winnerColor = winnerColor;
-    this.recordProgressScores(isVictory);
+    this.recordP1Round(this.round);
+
+    if (this.mode === 'tournament' && isVictory) {
+      this.highScores.tournamentWins += 1;
+      this.saveHighScores();
+    }
 
     if (isVictory && winnerName) {
       this.events.push({ type: 'victory', round: this.round, winnerName });
@@ -374,23 +465,16 @@ export class GameSimulation {
     }
   }
 
-  private recordProgressScores(isVictory = false): void {
-    let changed = false;
-    if (this.mode === 'survival' && this.round > this.highScores.bestSurvivalRound) {
-      this.highScores.bestSurvivalRound = this.round;
-      changed = true;
-    }
-    if (this.mode === 'tournament') {
-      if (this.round > this.highScores.bestTournamentRound) {
-        this.highScores.bestTournamentRound = this.round;
-        changed = true;
-      }
-      if (isVictory) {
-        this.highScores.tournamentWins += 1;
-        changed = true;
-      }
-    }
-    if (changed) {
+  /**
+   * Updates `bestRound` only if J1 (playerIndex === 0) is currently alive (or just finished this round).
+   * In Local multiplayer, J2-J6 continuing after J1 dies does NOT advance `bestRound`.
+   */
+  private recordP1Round(roundNum: number): void {
+    const p1 = this.runners.find((r) => !r.isBot && r.playerIndex === 0);
+    if (!p1 || p1.status === 'eliminated') return;
+
+    if (roundNum > this.highScores.bestRound) {
+      this.highScores.bestRound = roundNum;
       this.saveHighScores();
     }
   }
@@ -446,7 +530,6 @@ export class GameSimulation {
       return this.runners[0]?.s ?? START_S;
     }
 
-    // Circular mean via average lapProgress mapped onto START_S
     let sumProgress = 0;
     for (const r of group) {
       sumProgress += r.lapProgress;
@@ -485,8 +568,19 @@ export class GameSimulation {
       tumbleRotZ: 0,
       squashY: 1,
       holdingInput: false,
+      activeEmote: null,
+      activeEmoteTimer: 0,
+      emoteCooldown: 0,
+      aiTier: 'ace',
+      aiStyle: 'surfer',
       aiSkill: 1,
       aiHeightPref: 0.5,
+      aiWanderPhase: 0,
+      aiWanderFreq: 1,
+      aiWanderAmp: 0,
+      aiPlayfulHopTimer: 0,
+      aiLapseTimer: 99,
+      aiLapseDuration: 0,
       aiDecisionTimer: 0,
       aiCachedHold: false,
     };
@@ -502,6 +596,24 @@ export class GameSimulation {
     const pal = BOT_PALETTE[idx % BOT_PALETTE.length];
     const slotOffset = ((slotIndex - (totalCount - 1) * 0.5) / Math.max(1, totalCount)) * 11;
     const isMenu = !startDropping;
+
+    // Distribute bots across tiers so early rounds feel lively and 3-4 rounds are competitive by default
+    let aiTier: BotTier = 'mid';
+    let baseSkill = 0.68;
+    const tierRoll = idx % 10;
+    if (tierRoll < 3) {
+      aiTier = 'rookie';
+      baseSkill = 0.44 + (idx % 3) * 0.045;
+    } else if (tierRoll < 7) {
+      aiTier = 'mid';
+      baseSkill = 0.64 + (idx % 4) * 0.035;
+    } else {
+      aiTier = 'ace';
+      baseSkill = 0.84 + (idx % 3) * 0.035;
+    }
+
+    const aiStyle = BOT_STYLES[idx % BOT_STYLES.length];
+
     return {
       id: `bot_${idx}`,
       name: BOT_NAMES[idx % BOT_NAMES.length],
@@ -520,13 +632,24 @@ export class GameSimulation {
       outVel: 0,
       lapProgress: slotOffset,
       lateralJitter: ((idx % 5) - 2) * 0.14,
-      speedFactor: 0.988 + (idx % 7) * 0.004,
+      speedFactor: 0.986 + (idx % 7) * 0.0045,
       tumbleRotX: 0,
       tumbleRotZ: 0,
       squashY: 1,
       holdingInput: false,
-      aiSkill: 0.58 + ((idx * 17) % 100) / 260, // range ~0.58 .. 0.96
-      aiHeightPref: 0.32 + ((idx * 23) % 10) * 0.04,
+      activeEmote: null,
+      activeEmoteTimer: 0,
+      emoteCooldown: 0.5 + (idx % 5) * 0.25,
+      aiTier,
+      aiStyle,
+      aiSkill: baseSkill,
+      aiHeightPref: 0.34 + ((idx * 23) % 10) * 0.04,
+      aiWanderPhase: idx * 1.37,
+      aiWanderFreq: 1.4 + (idx % 5) * 0.32,
+      aiWanderAmp: aiStyle === 'weaver' ? 0.24 : 0.15,
+      aiPlayfulHopTimer: 0,
+      aiLapseTimer: 1.2 + (idx % 6) * 0.45,
+      aiLapseDuration: 0,
       aiDecisionTimer: (idx % 5) * 0.02,
       aiCachedHold: false,
     };
@@ -535,18 +658,36 @@ export class GameSimulation {
   private loadHighScores(): HighScores {
     try {
       if (typeof localStorage === 'undefined') {
-        return { bestSurvivalRound: 1, tournamentWins: 0, bestTournamentRound: 1 };
+        return { tournamentWins: 0, bestRound: 1 };
       }
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return { bestSurvivalRound: 1, tournamentWins: 0, bestTournamentRound: 1 };
-      const parsed = JSON.parse(raw) as Partial<HighScores>;
-      return {
-        bestSurvivalRound: Number(parsed.bestSurvivalRound) || 1,
-        tournamentWins: Number(parsed.tournamentWins) || 0,
-        bestTournamentRound: Number(parsed.bestTournamentRound) || 1,
-      };
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<HighScores>;
+        return {
+          tournamentWins: Number(parsed.tournamentWins) || 0,
+          bestRound: Math.max(1, Number(parsed.bestRound) || 1),
+        };
+      }
+      // Migrate from legacy key if present
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as {
+          tournamentWins?: number;
+          bestSurvivalRound?: number;
+          bestTournamentRound?: number;
+        };
+        return {
+          tournamentWins: Number(legacy.tournamentWins) || 0,
+          bestRound: Math.max(
+            1,
+            Number(legacy.bestSurvivalRound) || 1,
+            Number(legacy.bestTournamentRound) || 1
+          ),
+        };
+      }
+      return { tournamentWins: 0, bestRound: 1 };
     } catch {
-      return { bestSurvivalRound: 1, tournamentWins: 0, bestTournamentRound: 1 };
+      return { tournamentWins: 0, bestRound: 1 };
     }
   }
 

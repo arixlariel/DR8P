@@ -1,4 +1,4 @@
-export type GameMode = 'tournament' | 'local' | 'survival';
+export type GameMode = 'tournament' | 'local';
 
 export type GamePhase = 'menu' | 'drop_in' | 'racing' | 'round_clear' | 'game_over';
 
@@ -7,6 +7,10 @@ export type RunnerStatus = 'dropping' | 'clinging' | 'airborne' | 'eliminated';
 export type EliminationReason = 'abyss' | 'obstacle';
 
 export type ObstacleKind = 'saw' | 'piston' | 'bumper';
+
+export type BotTier = 'rookie' | 'mid' | 'ace';
+
+export type BotStyle = 'surfer' | 'hopper' | 'lowrider' | 'weaver';
 
 export interface TrackSample {
   x: number;
@@ -47,9 +51,22 @@ export interface RunnerState {
   squashY: number;
   holdingInput: boolean;
 
+  // Emote state
+  activeEmote: string | null;
+  activeEmoteTimer: number;
+  emoteCooldown: number;
+
   // Bot AI state
+  aiTier: BotTier;
+  aiStyle: BotStyle;
   aiSkill: number;
   aiHeightPref: number;
+  aiWanderPhase: number;
+  aiWanderFreq: number;
+  aiWanderAmp: number;
+  aiPlayfulHopTimer: number;
+  aiLapseTimer: number;
+  aiLapseDuration: number;
   aiDecisionTimer: number;
   aiCachedHold: boolean;
 }
@@ -107,14 +124,21 @@ export type SimEvent =
       color: number;
       isHuman: boolean;
     }
+  | {
+      type: 'emote';
+      runnerId: string;
+      senderName: string;
+      emoji: string;
+      color: number;
+      isHuman: boolean;
+    }
   | { type: 'round_clear'; round: number; nextRound: number; nextWallHeight: number }
   | { type: 'victory'; round: number; winnerName: string }
   | { type: 'game_over'; round: number; winnerName: string | null };
 
 export interface HighScores {
-  bestSurvivalRound: number;
   tournamentWins: number;
-  bestTournamentRound: number;
+  bestRound: number; // Highest round reached across all modes (Local counts only J1)
 }
 
 export interface PlayerPreset {

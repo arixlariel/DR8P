@@ -1,10 +1,11 @@
-import { LOCAL_PLAYER_PRESETS } from '../core/constants';
+import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import type { GameMode, ParticipantInput } from '../core/types';
 
 export class InputManager {
   private pressedCodes = new Set<string>();
   private pointerDown = false;
   private gameplayActive = false;
+  private emoteHandler: ((emoteIndex: number) => void) | null = null;
 
   constructor(private readonly canvasTarget: HTMLElement) {
     window.addEventListener('keydown', this.onKeyDown);
@@ -14,6 +15,10 @@ export class InputManager {
     this.canvasTarget.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
+  }
+
+  public setOnEmote(handler: (emoteIndex: number) => void): void {
+    this.emoteHandler = handler;
   }
 
   public setGameplayActive(active: boolean): void {
@@ -56,6 +61,14 @@ export class InputManager {
     ) {
       e.preventDefault();
     }
+
+    if (!e.repeat && this.emoteHandler) {
+      const idx = EMOTES.findIndex((em) => em.code === e.code || em.numpadCode === e.code);
+      if (idx !== -1) {
+        this.emoteHandler(idx);
+      }
+    }
+
     this.pressedCodes.add(e.code);
   };
 

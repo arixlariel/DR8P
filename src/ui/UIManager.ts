@@ -1,5 +1,5 @@
-import { LOCAL_PLAYER_PRESETS } from '../core/constants';
-import type { GameMode, GameSnapshot } from '../core/types';
+import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
+import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
 import type { InputManager } from '../input/InputManager';
 
 export interface UICallbacks {
@@ -7,7 +7,16 @@ export interface UICallbacks {
   onContinueEndless: () => void;
   onBackToMenu: () => void;
   onToggleMute: () => boolean;
+  onChangeVolume: (vol01: number) => void;
+  onSendEmote: (emoteIndex: number) => void;
 }
+
+const ICON_SPEAKER_HIGH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+const ICON_SPEAKER_LOW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+const ICON_SPEAKER_MUTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M21 9l-6 6m0-6l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+
+const ICON_CROWN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 15l2-8 6 4 6-4 2 8H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_BOLT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export class UIManager {
   private readonly hudTop = document.getElementById('hud-top')!;
@@ -16,9 +25,12 @@ export class UIManager {
   private readonly hudWallBar = document.getElementById('hud-wall-bar')!;
   private readonly hudAliveVal = document.getElementById('hud-alive-val')!;
   private readonly hudLapBar = document.getElementById('hud-lap-bar')!;
-  private readonly btnMute = document.getElementById('btn-mute')!;
+  private readonly btnHudMute = document.getElementById('btn-hud-mute')!;
+  private readonly sliderHudVolume = document.getElementById('slider-hud-volume') as HTMLInputElement;
   private readonly btnBackMenu = document.getElementById('btn-back-menu')!;
 
+  private readonly emoteFeed = document.getElementById('emote-feed')!;
+  private readonly emoteBar = document.getElementById('emote-bar')!;
   private readonly centerCallout = document.getElementById('center-callout')!;
   private readonly hudBottom = document.getElementById('hud-bottom')!;
   private readonly soloHint = document.getElementById('solo-hint')!;
@@ -26,15 +38,16 @@ export class UIManager {
 
   private readonly menuScreen = document.getElementById('menu-screen')!;
   private readonly recWins = document.getElementById('rec-wins')!;
-  private readonly recSurvival = document.getElementById('rec-survival')!;
+  private readonly recBestRound = document.getElementById('rec-best-round')!;
   private readonly localSetup = document.getElementById('local-setup')!;
   private readonly localKeyTest = document.getElementById('local-key-test')!;
   private readonly toggleLocalBots = document.getElementById('toggle-local-bots') as HTMLInputElement;
   private readonly btnMenuMute = document.getElementById('btn-menu-mute')!;
-  private readonly btnOpenControls = document.getElementById('btn-open-controls')!;
+  private readonly sliderMenuVolume = document.getElementById('slider-menu-volume') as HTMLInputElement;
+  private readonly menuVolumePct = document.getElementById('menu-volume-pct')!;
 
   private readonly endScreen = document.getElementById('end-screen')!;
-  private readonly endBadge = document.getElementById('end-badge')!;
+  private readonly endIcon = document.getElementById('end-icon')!;
   private readonly endTitle = document.getElementById('end-title')!;
   private readonly endSubtitle = document.getElementById('end-subtitle')!;
   private readonly endRound = document.getElementById('end-round')!;
@@ -43,8 +56,6 @@ export class UIManager {
   private readonly btnPlayAgain = document.getElementById('btn-play-again')!;
   private readonly btnEndMenu = document.getElementById('btn-end-menu')!;
 
-  private readonly controlsDialog = document.getElementById('controls-dialog') as HTMLDialogElement;
-
   private selectedLocalCount = 2;
   private lastMode: GameMode = 'tournament';
   private calloutTimeout: number | null = null;
@@ -52,21 +63,20 @@ export class UIManager {
 
   constructor(
     private readonly callbacks: UICallbacks,
-    private readonly input: InputManager
+    private readonly input: InputManager,
+    initialVolume01: number,
+    initialMuted: boolean
   ) {
     this.bindEvents();
     this.renderLocalKeyTest();
+    this.renderEmoteBar();
+    this.syncAudioUI(initialVolume01, initialMuted);
   }
 
   private bindEvents(): void {
     document.getElementById('btn-mode-tournament')!.addEventListener('click', () => {
       this.lastMode = 'tournament';
       this.callbacks.onStartGame('tournament', this.selectedLocalCount, this.toggleLocalBots.checked);
-    });
-
-    document.getElementById('btn-mode-survival')!.addEventListener('click', () => {
-      this.lastMode = 'survival';
-      this.callbacks.onStartGame('survival', this.selectedLocalCount, this.toggleLocalBots.checked);
     });
 
     document.getElementById('btn-mode-local')!.addEventListener('click', () => {
@@ -91,14 +101,27 @@ export class UIManager {
       this.callbacks.onStartGame('local', this.selectedLocalCount, this.toggleLocalBots.checked);
     });
 
-    const handleMute = () => {
+    const handleMuteToggle = (e: Event) => {
+      e.stopPropagation();
       const muted = this.callbacks.onToggleMute();
-      this.btnMute.textContent = muted ? '🔇' : '🔊';
-      this.btnMenuMute.textContent = muted ? 'Audio: Silenciado' : 'Audio: Activado';
+      const vol = Number(this.sliderMenuVolume.value) / 100;
+      this.syncAudioUI(vol, muted);
     };
 
-    this.btnMute.addEventListener('click', handleMute);
-    this.btnMenuMute.addEventListener('click', handleMute);
+    this.btnHudMute.addEventListener('click', handleMuteToggle);
+    this.btnMenuMute.addEventListener('click', handleMuteToggle);
+
+    const handleSliderInput = (slider: HTMLInputElement) => {
+      const pct = Number(slider.value);
+      const vol01 = Math.max(0, Math.min(1, pct / 100));
+      this.callbacks.onChangeVolume(vol01);
+      this.syncAudioUI(vol01, vol01 === 0);
+    };
+
+    for (const slider of [this.sliderMenuVolume, this.sliderHudVolume]) {
+      slider.addEventListener('pointerdown', (e) => e.stopPropagation());
+      slider.addEventListener('input', () => handleSliderInput(slider));
+    }
 
     this.btnBackMenu.addEventListener('click', () => this.callbacks.onBackToMenu());
     this.btnEndMenu.addEventListener('click', () => this.callbacks.onBackToMenu());
@@ -115,38 +138,8 @@ export class UIManager {
       this.callbacks.onContinueEndless();
     });
 
-    // Native modal dialog with light-dismiss fallback for browsers without closedby
-    this.btnOpenControls.addEventListener('click', () => {
-      this.controlsDialog.showModal();
-    });
-
-    this.controlsDialog.addEventListener('close', () => {
-      this.controlsDialog.returnValue = '';
-    });
-
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const outside = (e: PointerEvent) => {
-        const r = this.controlsDialog.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      };
-      let pressedOutside = false;
-      this.controlsDialog.addEventListener('pointerdown', (e) => {
-        pressedOutside = outside(e);
-      });
-      this.controlsDialog.addEventListener('pointerup', (e) => {
-        if (pressedOutside && outside(e)) {
-          this.controlsDialog.close();
-        }
-      });
-    }
-
-    // Quick Spacebar restart from game over screen
     window.addEventListener('keydown', (e) => {
-      if (
-        e.code === 'Space' &&
-        !this.endScreen.classList.contains('hidden') &&
-        !this.controlsDialog.open
-      ) {
+      if (e.code === 'Space' && !this.endScreen.classList.contains('hidden')) {
         e.preventDefault();
         this.callbacks.onStartGame(
           this.lastMode,
@@ -155,6 +148,30 @@ export class UIManager {
         );
       }
     });
+  }
+
+  public syncAudioUI(volume01: number, muted: boolean): void {
+    const pct = Math.round(Math.max(0, Math.min(1, volume01)) * 100);
+    const displayPct = muted ? 0 : pct;
+    const icon =
+      muted || pct === 0
+        ? ICON_SPEAKER_MUTE
+        : pct < 45
+          ? ICON_SPEAKER_LOW
+          : ICON_SPEAKER_HIGH;
+
+    this.btnMenuMute.innerHTML = icon;
+    this.btnHudMute.innerHTML = icon;
+    this.menuVolumePct.textContent = `${displayPct}%`;
+
+    for (const slider of [this.sliderMenuVolume, this.sliderHudVolume]) {
+      slider.value = String(pct);
+      slider.setAttribute('aria-valuetext', muted ? 'Silenciado' : `${pct}%`);
+      // Sync CSS custom properties per Modern Web Guidance (slider) for Safari/WebKit fallback
+      slider.style.setProperty('--attr-min', slider.min || '0');
+      slider.style.setProperty('--attr-max', slider.max || '100');
+      slider.style.setProperty('--control-value', String(muted ? 0 : pct));
+    }
   }
 
   private renderLocalKeyTest(): void {
@@ -170,6 +187,62 @@ export class UIManager {
     }
   }
 
+  private renderEmoteBar(): void {
+    this.emoteBar.innerHTML = '';
+    EMOTES.forEach((em, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emote-key-btn';
+      btn.dataset.emoteIdx = String(idx);
+      btn.title = `${em.label} (${em.keyNum})`;
+      btn.innerHTML = `<kbd>${em.keyNum}</kbd><span>${em.emoji}</span>`;
+      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.pulseEmoteButton(idx);
+        this.callbacks.onSendEmote(idx);
+      });
+      this.emoteBar.appendChild(btn);
+    });
+  }
+
+  public pulseEmoteButton(emoteIndex: number): void {
+    const btn = this.emoteBar.querySelector<HTMLElement>(`[data-emote-idx="${emoteIndex}"]`);
+    if (!btn) return;
+    btn.classList.remove('is-pop');
+    void btn.offsetWidth;
+    btn.classList.add('is-pop');
+    window.setTimeout(() => btn.classList.remove('is-pop'), 220);
+  }
+
+  public handleEvents(events: SimEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'emote') {
+        this.pushEmoteBubble(ev.senderName, ev.emoji, ev.color);
+      }
+    }
+  }
+
+  private pushEmoteBubble(senderName: string, emoji: string, colorHex: number): void {
+    const bubble = document.createElement('div');
+    bubble.className = 'emote-bubble';
+    const cssColor = `#${colorHex.toString(16).padStart(6, '0')}`;
+    bubble.innerHTML = `
+      <span class="emote-bubble-dot" style="background:${cssColor}"></span>
+      <span>${senderName}</span>
+      <span class="emote-bubble-emoji">${emoji}</span>
+    `;
+    this.emoteFeed.appendChild(bubble);
+
+    while (this.emoteFeed.children.length > 5) {
+      this.emoteFeed.removeChild(this.emoteFeed.firstElementChild!);
+    }
+
+    window.setTimeout(() => {
+      bubble.remove();
+    }, 2100);
+  }
+
   public showCallout(text: string, durationMs = 1500): void {
     this.centerCallout.textContent = text;
     this.centerCallout.classList.remove('hidden');
@@ -183,9 +256,8 @@ export class UIManager {
 
   public update(snap: GameSnapshot): void {
     this.recWins.textContent = String(snap.highScores.tournamentWins);
-    this.recSurvival.textContent = `Ronda ${snap.highScores.bestSurvivalRound}`;
+    this.recBestRound.textContent = `Ronda ${snap.highScores.bestRound}`;
 
-    // Update live key test highlights in Local lobby
     if (snap.phase === 'menu' && !this.localSetup.classList.contains('hidden')) {
       this.localKeyTest.querySelectorAll<HTMLElement>('.key-badge').forEach((el) => {
         const code = el.dataset.code ?? '';
@@ -198,8 +270,13 @@ export class UIManager {
 
     this.menuScreen.classList.toggle('hidden', !isMenu);
     this.hudTop.classList.toggle('hidden', isMenu);
+    this.emoteFeed.classList.toggle('hidden', isMenu);
     this.hudBottom.classList.toggle('hidden', isMenu || isGameOver);
     this.endScreen.classList.toggle('hidden', !isGameOver);
+
+    if (isMenu && this.emoteFeed.children.length > 0) {
+      this.emoteFeed.innerHTML = '';
+    }
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
@@ -215,7 +292,6 @@ export class UIManager {
 
     if (isMenu) return;
 
-    // Top HUD values
     this.hudRoundVal.textContent = String(snap.round);
     this.hudWallVal.textContent = `${snap.wallHeight.toFixed(1)}m`;
     const wallPct = Math.max(8, Math.min(100, (snap.wallHeight / 12.0) * 100));
@@ -224,7 +300,6 @@ export class UIManager {
     this.hudAliveVal.textContent = `${snap.aliveCount} / ${snap.totalCount}`;
     this.hudLapBar.style.width = `${(snap.lapRatio * 100).toFixed(1)}%`;
 
-    // Bottom HUD
     if (snap.mode === 'local') {
       this.soloHint.classList.add('hidden');
       this.localRoster.classList.remove('hidden');
@@ -243,19 +318,19 @@ export class UIManager {
       this.soloHint.classList.toggle('hidden', snap.round > 1);
     }
 
-    // End Screen
     if (isGameOver) {
       const won = snap.winnerName !== null && (snap.mode === 'tournament' || snap.mode === 'local');
-      this.endBadge.textContent = won ? '¡VICTORIA!' : 'FIN DE PARTIDA';
+      this.endIcon.innerHTML = won ? ICON_CROWN : ICON_BOLT;
+
       if (snap.mode === 'local') {
         this.endTitle.textContent = snap.winnerName ? `¡GANA ${snap.winnerName}!` : 'EMPATE TOTAL';
-        this.endSubtitle.textContent = `Último superviviente del circuito en la Ronda ${snap.round}.`;
+        this.endSubtitle.textContent = `Último superviviente en la Ronda ${snap.round}.`;
       } else if (won) {
-        this.endTitle.textContent = '¡CAMPEÓN DEL 8!';
-        this.endSubtitle.textContent = `Has derrotado a los 19 bots en la Ronda ${snap.round}.`;
+        this.endTitle.textContent = '¡CAMPEÓN DE DR8P!';
+        this.endSubtitle.textContent = `Superaste a los 19 bots en la Ronda ${snap.round}.`;
       } else {
         this.endTitle.textContent = '¡AL VACÍO!';
-        this.endSubtitle.textContent = `Llegaste hasta la Ronda ${snap.round} con una pared de ${snap.wallHeight.toFixed(1)}m.`;
+        this.endSubtitle.textContent = `Llegaste hasta la Ronda ${snap.round} (${snap.wallHeight.toFixed(1)}m).`;
       }
 
       this.endRound.textContent = String(snap.round);
