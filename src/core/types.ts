@@ -42,6 +42,7 @@ export interface RunnerState {
   outVel: number;
 
   lapProgress: number; // 0 .. TRACK_LENGTH within current round
+  distanceTraveled: number; // cumulative meters across all rounds
   lateralJitter: number; // tiny visual offset so co-located runners remain distinct
   speedFactor: number; // subtle peloton spread (0.985 .. 1.015)
 
@@ -162,6 +163,7 @@ export interface GameSnapshot {
   paletteIndex: number;
   aliveCount: number;
   totalCount: number;
+  totalDistance: number;
   lapRatio: number;
   graceTimer: number;
   phaseTimer: number;

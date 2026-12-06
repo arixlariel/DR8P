@@ -33,7 +33,8 @@ export class CameraRig {
       const sample = sampleTrack(pelotonS);
       const aheadSample = sampleTrack(wrapS(pelotonS + 14));
 
-      const outDist = phase === 'drop_in' ? 23 : phase === 'round_clear' ? 25 : 19.5;
+      const portraitScale = camera.aspect < 1 ? 0.9 : 1;
+      const outDist = (phase === 'drop_in' ? 23 : phase === 'round_clear' ? 25 : 19.5) * portraitScale;
       const backDist = phase === 'drop_in' ? 14 : 11.5;
       const upY =
         phase === 'drop_in'
@@ -69,8 +70,10 @@ export class CameraRig {
       this.lookAtPos.lerp(targetLook, lookSmooth);
     }
 
-    // Subtle speed FOV kick
-    const targetFov = phase === 'menu' ? 50 : Math.min(70, 56 + Math.max(0, speed - 24) * 0.55);
+    // Subtle speed FOV kick + portrait aspect framing boost
+    const portraitBoost = camera.aspect < 1 ? Math.min(18, (1 - camera.aspect) * 28) : 0;
+    const baseFov = phase === 'menu' ? 50 : Math.min(70, 56 + Math.max(0, speed - 24) * 0.55);
+    const targetFov = baseFov + portraitBoost;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
 

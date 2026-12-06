@@ -18,7 +18,7 @@ export class RunnerVisuals {
   private entries = new Map<string, RunnerMeshEntry>();
   private emoteTextures = new Map<string, THREE.CanvasTexture>();
 
-  private readonly bodyGeo = new THREE.CapsuleGeometry(0.42, 0.46, 6, 12);
+  private readonly bodyGeo = new THREE.CapsuleGeometry(0.42, 0.46, 10, 18);
   private readonly visorGeo = new THREE.BoxGeometry(0.52, 0.24, 0.34);
   private readonly eyeGeo = new THREE.SphereGeometry(0.065, 8, 6);
   private readonly handGeo = new THREE.SphereGeometry(0.14, 8, 6);
@@ -138,9 +138,9 @@ export class RunnerVisuals {
         const life = 1.55 - r.activeEmoteTimer;
         const pop = life < 0.16 ? 0.5 + (life / 0.16) * 0.72 : 1.0 + Math.sin(life * 8) * 0.06;
         const fadeOut = r.activeEmoteTimer < 0.25 ? r.activeEmoteTimer / 0.25 : 1;
-        entry.emoteSprite.scale.set(1.45 * pop, 1.45 * pop, 1);
+        entry.emoteSprite.scale.set(2.2 * pop, 2.2 * pop, 1);
         (entry.emoteSprite.material as THREE.SpriteMaterial).opacity = fadeOut;
-        entry.emoteSprite.position.y = (r.isBot ? 1.55 : 2.55) + Math.min(0.45, life * 0.45);
+        entry.emoteSprite.position.y = (r.isBot ? 1.85 : 2.85) + Math.min(0.45, life * 0.45);
       } else {
         entry.emoteSprite.visible = false;
       }
@@ -229,52 +229,58 @@ export class RunnerVisuals {
     if (existing) return existing;
 
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
+    canvas.width = 256;
+    canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
     ctx.beginPath();
-    ctx.arc(64, 64, 52, 0, Math.PI * 2);
+    ctx.arc(128, 128, 106, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(18, 22, 42, 0.24)';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(18, 22, 42, 0.26)';
     ctx.stroke();
 
-    ctx.font = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.font = '144px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, 64, 68);
+    ctx.fillText(emoji, 128, 136);
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
     this.emoteTextures.set(emoji, tex);
     return tex;
   }
 
   private createBadgeSprite(label: string, colorHex: number): THREE.Sprite {
     const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 72;
+    canvas.width = 320;
+    canvas.height = 144;
     const ctx = canvas.getContext('2d')!;
 
     const colorStr = `#${colorHex.toString(16).padStart(6, '0')}`;
-    ctx.fillStyle = 'rgba(16, 18, 34, 0.86)';
+    ctx.fillStyle = 'rgba(16, 18, 34, 0.88)';
     ctx.beginPath();
-    ctx.roundRect(14, 8, 132, 46, 22);
+    ctx.roundRect(28, 16, 264, 92, 44);
     ctx.fill();
 
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 12;
     ctx.strokeStyle = colorStr;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 30px system-ui, -apple-system, sans-serif';
+    ctx.font = '900 62px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 80, 32);
+    ctx.fillText(label, 160, 64);
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
     const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
     const sprite = new THREE.Sprite(mat);
     sprite.scale.set(2.2, 1.0, 1);

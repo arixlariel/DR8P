@@ -1,6 +1,6 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
-import type { InputManager } from '../input/InputManager';
+import { isTouchDevice, type InputManager } from '../input/InputManager';
 
 export interface UICallbacks {
   onStartGame: (mode: GameMode, localCount: number, localFillBots: boolean) => void;
@@ -16,15 +16,14 @@ const ICON_SPEAKER_LOW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M
 const ICON_SPEAKER_MUTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M21 9l-6 6m0-6l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
 const ICON_CROWN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 15l2-8 6 4 6-4 2 8H4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_BOLT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export class UIManager {
   private readonly hudTop = document.getElementById('hud-top')!;
   private readonly hudRoundVal = document.getElementById('hud-round-val')!;
-  private readonly hudWallVal = document.getElementById('hud-wall-val')!;
-  private readonly hudWallBar = document.getElementById('hud-wall-bar')!;
-  private readonly hudAliveVal = document.getElementById('hud-alive-val')!;
+  private readonly hudDistVal = document.getElementById('hud-dist-val')!;
   private readonly hudLapBar = document.getElementById('hud-lap-bar')!;
+  private readonly hudAliveVal = document.getElementById('hud-alive-val')!;
+  private readonly hudAliveBar = document.getElementById('hud-alive-bar')!;
   private readonly btnHudMute = document.getElementById('btn-hud-mute')!;
   private readonly sliderHudVolume = document.getElementById('slider-hud-volume') as HTMLInputElement;
   private readonly btnBackMenu = document.getElementById('btn-back-menu')!;
@@ -33,12 +32,13 @@ export class UIManager {
   private readonly emoteBar = document.getElementById('emote-bar')!;
   private readonly centerCallout = document.getElementById('center-callout')!;
   private readonly hudBottom = document.getElementById('hud-bottom')!;
-  private readonly soloHint = document.getElementById('solo-hint')!;
   private readonly localRoster = document.getElementById('local-roster')!;
+  private readonly localTouchPads = document.getElementById('local-touch-pads')!;
 
   private readonly menuScreen = document.getElementById('menu-screen')!;
   private readonly recWins = document.getElementById('rec-wins')!;
   private readonly recBestRound = document.getElementById('rec-best-round')!;
+  private readonly localModeSub = document.getElementById('local-mode-sub')!;
   private readonly localSetup = document.getElementById('local-setup')!;
   private readonly localKeyTest = document.getElementById('local-key-test')!;
   private readonly toggleLocalBots = document.getElementById('toggle-local-bots') as HTMLInputElement;
@@ -51,7 +51,7 @@ export class UIManager {
   private readonly endTitle = document.getElementById('end-title')!;
   private readonly endSubtitle = document.getElementById('end-subtitle')!;
   private readonly endRound = document.getElementById('end-round')!;
-  private readonly endWall = document.getElementById('end-wall')!;
+  private readonly endDistance = document.getElementById('end-distance')!;
   private readonly btnContinueEndless = document.getElementById('btn-continue-endless')!;
   private readonly btnPlayAgain = document.getElementById('btn-play-again')!;
   private readonly btnEndMenu = document.getElementById('btn-end-menu')!;
@@ -60,6 +60,8 @@ export class UIManager {
   private lastMode: GameMode = 'tournament';
   private calloutTimeout: number | null = null;
   private lastPhase = '';
+  private renderedTouchPadCount = 0;
+  private readonly touchMode = isTouchDevice();
 
   constructor(
     private readonly callbacks: UICallbacks,
@@ -67,6 +69,11 @@ export class UIManager {
     initialVolume01: number,
     initialMuted: boolean
   ) {
+    if (this.touchMode) {
+      document.documentElement.classList.add('is-touch');
+      this.btnPlayAgain.textContent = 'Jugar de Nuevo';
+      this.localModeSub.textContent = '2 a 6 jugadores en pantalla táctil';
+    }
     this.bindEvents();
     this.renderLocalKeyTest();
     this.renderEmoteBar();
@@ -167,7 +174,6 @@ export class UIManager {
     for (const slider of [this.sliderMenuVolume, this.sliderHudVolume]) {
       slider.value = String(pct);
       slider.setAttribute('aria-valuetext', muted ? 'Silenciado' : `${pct}%`);
-      // Sync CSS custom properties per Modern Web Guidance (slider) for Safari/WebKit fallback
       slider.style.setProperty('--attr-min', slider.min || '0');
       slider.style.setProperty('--attr-max', slider.max || '100');
       slider.style.setProperty('--control-value', String(muted ? 0 : pct));
@@ -180,11 +186,72 @@ export class UIManager {
       const preset = LOCAL_PLAYER_PRESETS[i];
       const badge = document.createElement('div');
       badge.className = 'key-badge';
-      badge.dataset.code = preset.code;
+      badge.dataset.playerIndex = String(i);
       badge.style.borderColor = preset.cssColor;
-      badge.innerHTML = `<span>${preset.name}</span><kbd>${preset.keyDisplay}</kbd>`;
+      badge.innerHTML = this.touchMode
+        ? `<span>${preset.name}</span>`
+        : `<span>${preset.name}</span><kbd>${preset.keyDisplay}</kbd>`;
+
+      // Allow touch/click testing directly on the player pad in Setup
+      badge.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        badge.setPointerCapture(e.pointerId);
+        this.input.setTouchPlayerHold(i, e.pointerId, true);
+      });
+      const release = (e: PointerEvent) => {
+        this.input.setTouchPlayerHold(i, e.pointerId, false);
+      };
+      badge.addEventListener('pointerup', release);
+      badge.addEventListener('pointercancel', release);
+
       this.localKeyTest.appendChild(badge);
     }
+  }
+
+  private renderLocalTouchPads(humans: GameSnapshot['humans']): void {
+    if (this.renderedTouchPadCount !== humans.length) {
+      this.renderedTouchPadCount = humans.length;
+      this.localTouchPads.innerHTML = '';
+
+      humans.forEach((h, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'touch-pad-btn';
+        btn.dataset.playerIndex = String(idx);
+        btn.style.background = h.cssColor;
+        btn.textContent = h.name;
+
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.setPointerCapture(e.pointerId);
+          this.input.setTouchPlayerHold(idx, e.pointerId, true);
+          btn.classList.add('is-pressed');
+        });
+
+        const release = (e: PointerEvent) => {
+          this.input.setTouchPlayerHold(idx, e.pointerId, false);
+          if (!this.input.isTouchPlayerHeld(idx)) {
+            btn.classList.remove('is-pressed');
+          }
+        };
+
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+
+        this.localTouchPads.appendChild(btn);
+      });
+    }
+
+    this.localTouchPads.querySelectorAll<HTMLElement>('.touch-pad-btn').forEach((btn) => {
+      const idx = Number(btn.dataset.playerIndex);
+      const human = humans[idx];
+      if (!human) return;
+      btn.classList.toggle('is-out', !human.alive);
+      if (!human.alive) {
+        btn.classList.remove('is-pressed');
+      }
+    });
   }
 
   private renderEmoteBar(): void {
@@ -194,7 +261,7 @@ export class UIManager {
       btn.type = 'button';
       btn.className = 'emote-key-btn';
       btn.dataset.emoteIdx = String(idx);
-      btn.title = `${em.label} (${em.keyNum})`;
+      btn.title = `${em.label}`;
       btn.innerHTML = `<kbd>${em.keyNum}</kbd><span>${em.emoji}</span>`;
       btn.addEventListener('pointerdown', (e) => e.stopPropagation());
       btn.addEventListener('click', (e) => {
@@ -260,8 +327,8 @@ export class UIManager {
 
     if (snap.phase === 'menu' && !this.localSetup.classList.contains('hidden')) {
       this.localKeyTest.querySelectorAll<HTMLElement>('.key-badge').forEach((el) => {
-        const code = el.dataset.code ?? '';
-        el.classList.toggle('is-active', this.input.isCodePressed(code));
+        const idx = Number(el.dataset.playerIndex);
+        el.classList.toggle('is-active', this.input.isPlayerActive(idx));
       });
     }
 
@@ -280,10 +347,7 @@ export class UIManager {
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
-        this.showCallout(
-          snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.round} · ${snap.targetWallHeight.toFixed(1)}m`,
-          1350
-        );
+        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.round}`, 1350);
       } else if (snap.phase === 'round_clear') {
         this.showCallout(`¡RONDA ${snap.round} SUPERADA!`, 1250);
       }
@@ -293,48 +357,59 @@ export class UIManager {
     if (isMenu) return;
 
     this.hudRoundVal.textContent = String(snap.round);
-    this.hudWallVal.textContent = `${snap.wallHeight.toFixed(1)}m`;
-    const wallPct = Math.max(8, Math.min(100, (snap.wallHeight / 12.0) * 100));
-    this.hudWallBar.style.width = `${wallPct}%`;
-
-    this.hudAliveVal.textContent = `${snap.aliveCount} / ${snap.totalCount}`;
+    this.hudDistVal.textContent = `${Math.floor(snap.totalDistance)}m`;
     this.hudLapBar.style.width = `${(snap.lapRatio * 100).toFixed(1)}%`;
 
+    this.hudAliveVal.textContent = `${snap.aliveCount} / ${snap.totalCount}`;
+    const alivePct = Math.max(0, Math.min(100, (snap.aliveCount / Math.max(1, snap.totalCount)) * 100));
+    this.hudAliveBar.style.width = `${alivePct.toFixed(1)}%`;
+
     if (snap.mode === 'local') {
-      this.soloHint.classList.add('hidden');
-      this.localRoster.classList.remove('hidden');
-      this.localRoster.innerHTML = snap.humans
-        .map(
-          (h) => `
-          <div class="roster-chip ${h.alive ? '' : 'is-out'}" style="border-color: ${h.cssColor}">
-            <span class="roster-dot" style="background: ${h.cssColor}"></span>
-            <span>${h.name}</span>
-            <kbd>${h.keyLabel}</kbd>
-          </div>`
-        )
-        .join('');
+      if (this.touchMode) {
+        this.localRoster.classList.add('hidden');
+        this.localTouchPads.classList.remove('hidden');
+        this.renderLocalTouchPads(snap.humans);
+      } else {
+        this.localTouchPads.classList.add('hidden');
+        this.localRoster.classList.remove('hidden');
+        this.localRoster.innerHTML = snap.humans
+          .map(
+            (h) => `
+            <div class="roster-chip ${h.alive ? '' : 'is-out'}" style="border-color: ${h.cssColor}">
+              <span class="roster-dot" style="background: ${h.cssColor}"></span>
+              <span>${h.name}</span>
+              <kbd>${h.keyLabel}</kbd>
+            </div>`
+          )
+          .join('');
+      }
     } else {
       this.localRoster.classList.add('hidden');
-      this.soloHint.classList.toggle('hidden', snap.round > 1);
+      this.localTouchPads.classList.add('hidden');
     }
 
     if (isGameOver) {
       const won = snap.winnerName !== null && (snap.mode === 'tournament' || snap.mode === 'local');
-      this.endIcon.innerHTML = won ? ICON_CROWN : ICON_BOLT;
+      this.endIcon.classList.toggle('hidden', !won);
+      if (won) {
+        this.endIcon.innerHTML = ICON_CROWN;
+      }
 
       if (snap.mode === 'local') {
         this.endTitle.textContent = snap.winnerName ? `¡GANA ${snap.winnerName}!` : 'EMPATE TOTAL';
         this.endSubtitle.textContent = `Último superviviente en la Ronda ${snap.round}.`;
+        this.endSubtitle.classList.remove('hidden');
       } else if (won) {
         this.endTitle.textContent = '¡CAMPEÓN DE DR8P!';
         this.endSubtitle.textContent = `Superaste a los 19 bots en la Ronda ${snap.round}.`;
+        this.endSubtitle.classList.remove('hidden');
       } else {
         this.endTitle.textContent = '¡AL VACÍO!';
-        this.endSubtitle.textContent = `Llegaste hasta la Ronda ${snap.round} (${snap.wallHeight.toFixed(1)}m).`;
+        this.endSubtitle.classList.add('hidden');
       }
 
       this.endRound.textContent = String(snap.round);
-      this.endWall.textContent = `${snap.wallHeight.toFixed(1)}m`;
+      this.endDistance.textContent = `${Math.floor(snap.totalDistance)}m`;
 
       const showEndless = snap.mode === 'tournament' && won && !snap.endlessAfterWin;
       this.btnContinueEndless.classList.toggle('hidden', !showEndless);

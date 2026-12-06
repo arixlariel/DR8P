@@ -56,6 +56,9 @@ export function stepRunner(
   const advance = speed * runner.speedFactor * dt;
   runner.s = wrapS(runner.s + advance);
   runner.lapProgress += advance;
+  if (runner.status === 'clinging' || runner.status === 'airborne') {
+    runner.distanceTraveled += advance;
+  }
 
   if (runner.status === 'dropping') {
     runner.vy = Math.max(-28, runner.vy - GRAVITY_AIR * 1.15 * dt);

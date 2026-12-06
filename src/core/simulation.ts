@@ -291,7 +291,9 @@ export class GameSimulation {
 
       for (const r of this.runners) {
         if (r.status !== 'eliminated') {
-          r.s = wrapS(r.s + this.speed * 0.5 * r.speedFactor * dt);
+          const coastAdvance = this.speed * 0.5 * r.speedFactor * dt;
+          r.s = wrapS(r.s + coastAdvance);
+          r.distanceTraveled += coastAdvance;
           r.y = Math.min(r.y, this.wallHeight * 0.78);
         } else if (r.elimTime < 3.0) {
           stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
@@ -498,6 +500,12 @@ export class GameSimulation {
         roundReached: this.round,
       }));
 
+    const humansList = this.runners.filter((r) => !r.isBot);
+    const totalDistance =
+      humansList.length > 0
+        ? Math.max(...humansList.map((h) => h.distanceTraveled))
+        : 0;
+
     return {
       mode: this.mode,
       phase: this.phase,
@@ -508,6 +516,7 @@ export class GameSimulation {
       paletteIndex: this.paletteIndex,
       aliveCount: alive.length,
       totalCount: this.runners.length,
+      totalDistance,
       lapRatio,
       graceTimer: this.graceTimer,
       phaseTimer: this.phaseTimer,
@@ -562,6 +571,7 @@ export class GameSimulation {
       outOffset: 0,
       outVel: 0,
       lapProgress: slotOffset,
+      distanceTraveled: 0,
       lateralJitter: (playerIndex % 2 === 0 ? 1 : -1) * 0.08,
       speedFactor: 1.0,
       tumbleRotX: 0,
@@ -631,6 +641,7 @@ export class GameSimulation {
       outOffset: 0,
       outVel: 0,
       lapProgress: slotOffset,
+      distanceTraveled: 0,
       lateralJitter: ((idx % 5) - 2) * 0.14,
       speedFactor: 0.986 + (idx % 7) * 0.0045,
       tumbleRotX: 0,

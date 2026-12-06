@@ -47,6 +47,27 @@ describe('GameSimulation DR8P Mechanics', () => {
 
     expect(sim.round).toBe(2);
     expect(sim.highScores.bestRound).toBe(2);
+    expect(sim.getSnapshot().totalDistance).toBeGreaterThan(0);
+  });
+
+  it('accumulates totalDistance across multiple rounds without resetting', () => {
+    const sim = new GameSimulation(false);
+    sim.startGame('tournament');
+    const p1 = sim.runners.find((r) => r.id === 'p1')!;
+
+    p1.status = 'clinging';
+    p1.y = 6;
+    p1.distanceTraveled = 250;
+    p1.lapProgress = TRACK_LENGTH + 1;
+
+    sim.step(1 / 120, [{ id: 'p1', hold: false }]);
+    for (let i = 0; i < 200; i++) {
+      sim.step(1 / 60, [{ id: 'p1', hold: true }]);
+      if (sim.round === 2) break;
+    }
+
+    expect(sim.round).toBe(2);
+    expect(sim.getSnapshot().totalDistance).toBeGreaterThan(250);
   });
 
   it('emits emote events and enforces per-runner cooldown', () => {

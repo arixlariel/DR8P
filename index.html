@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>DR8P</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,28 +19,30 @@
       <header id="hud-top" class="hud-top hidden">
         <div class="hud-brand">DR8P</div>
 
-        <div class="hud-pill hud-round">
-          <span class="hud-label">RONDA</span>
-          <strong id="hud-round-val" class="hud-value">1</strong>
-        </div>
+        <div class="hud-pills-group">
+          <div class="hud-pill hud-round">
+            <span class="hud-label">RONDA</span>
+            <strong id="hud-round-val" class="hud-value">1</strong>
+          </div>
 
-        <div class="hud-pill hud-wall">
-          <div class="hud-wall-head">
-            <span class="hud-label">PARED</span>
-            <strong id="hud-wall-val" class="hud-value">12.0m</strong>
+          <div class="hud-pill hud-dist">
+            <div class="hud-pill-head">
+              <span class="hud-label">DISTANCIA</span>
+              <strong id="hud-dist-val" class="hud-value">0m</strong>
+            </div>
+            <div class="lap-bar-track">
+              <div id="hud-lap-bar" class="lap-bar-fill"></div>
+            </div>
           </div>
-          <div class="wall-bar-track">
-            <div id="hud-wall-bar" class="wall-bar-fill"></div>
-          </div>
-        </div>
 
-        <div class="hud-pill hud-lap">
-          <div class="hud-wall-head">
-            <span class="hud-label">VUELTA</span>
-            <strong id="hud-alive-val" class="hud-value">20 / 20</strong>
-          </div>
-          <div class="lap-bar-track">
-            <div id="hud-lap-bar" class="lap-bar-fill"></div>
+          <div class="hud-pill hud-players">
+            <div class="hud-pill-head">
+              <span class="hud-label">JUGADORES</span>
+              <strong id="hud-alive-val" class="hud-value">20 / 20</strong>
+            </div>
+            <div class="alive-bar-track">
+              <div id="hud-alive-bar" class="alive-bar-fill"></div>
+            </div>
           </div>
         </div>
 
@@ -93,10 +95,8 @@
       <!-- Bottom HUD Strip -->
       <footer id="hud-bottom" class="hud-bottom hidden">
         <div class="hud-bottom-left">
-          <div id="solo-hint" class="solo-hint hidden">
-            Mantén <kbd>ESPACIO</kbd> o <kbd>CLICK</kbd> para subir · Suelta para caer
-          </div>
           <div id="local-roster" class="local-roster hidden"></div>
+          <div id="local-touch-pads" class="local-touch-pads hidden"></div>
         </div>
 
         <div id="emote-bar" class="emote-bar" aria-label="Enviar reacción"></div>
@@ -104,31 +104,30 @@
 
       <!-- Main Menu Overlay -->
       <main id="menu-screen" class="menu-screen">
-        <div class="menu-card">
-          <div class="menu-header-bar">
-            <div class="menu-audio-wrap">
-              <div class="audio-pill" aria-label="Control de volumen">
-                <button
-                  id="btn-menu-mute"
-                  type="button"
-                  class="audio-mute-btn"
-                  aria-label="Silenciar o activar audio"
-                  title="Silenciar / Activar audio"
-                ></button>
-                <input
-                  id="slider-menu-volume"
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value="70"
-                  aria-label="Volumen del juego"
-                />
-                <span id="menu-volume-pct" class="audio-pct">70%</span>
-              </div>
-            </div>
+        <!-- Top-Left Volume Control outside the center card -->
+        <div id="menu-audio-corner" class="menu-audio-corner">
+          <div class="audio-pill" aria-label="Control de volumen">
+            <button
+              id="btn-menu-mute"
+              type="button"
+              class="audio-mute-btn"
+              aria-label="Silenciar o activar audio"
+              title="Silenciar / Activar audio"
+            ></button>
+            <input
+              id="slider-menu-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="70"
+              aria-label="Volumen del juego"
+            />
+            <span id="menu-volume-pct" class="audio-pct">70%</span>
           </div>
+        </div>
 
+        <div class="menu-card">
           <h1 class="game-title">DR8P</h1>
 
           <div class="records-row">
@@ -173,7 +172,7 @@
 
           <section class="mode-grid" aria-label="Modos de juego">
             <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-tournament">
-              <span class="mode-icon-box" aria-hidden="true">
+              <span class="stat-icon-badge mode-medallion badge-amber" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path
                     d="M3 18h18M4 15l2-8 6 4 6-4 2 8H4z"
@@ -204,7 +203,7 @@
             </button>
 
             <button id="btn-mode-local" type="button" class="mode-btn mode-btn-local">
-              <span class="mode-icon-box" aria-hidden="true">
+              <span class="stat-icon-badge mode-medallion badge-sky" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path
                     d="M6 9h12a4 4 0 0 1 3.8 5.2l-1 3A2.5 2.5 0 0 1 18.4 19a2.4 2.4 0 0 1-2-.9L14.8 16H9.2l-1.6 2.1a2.4 2.4 0 0 1-2 .9 2.5 2.5 0 0 1-2.4-1.8l-1-3A4 4 0 0 1 6 9zm2.5 2.5v3M7 13h3m5.5-1h.01M17.5 14h.01"
@@ -218,7 +217,7 @@
               </span>
               <span class="mode-meta">
                 <strong>Multijugador Local</strong>
-                <small>2 a 6 jugadores en un teclado</small>
+                <small id="local-mode-sub">2 a 6 jugadores en un teclado</small>
               </span>
               <span class="mode-arrow" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
@@ -267,9 +266,9 @@
       <!-- Game Over / Victory Overlay -->
       <section id="end-screen" class="end-screen hidden" aria-live="polite">
         <div class="end-card">
-          <div id="end-icon" class="end-icon" aria-hidden="true"></div>
+          <div id="end-icon" class="end-icon hidden" aria-hidden="true"></div>
           <h2 id="end-title" class="end-title">¡ELIMINADO!</h2>
-          <p id="end-subtitle" class="end-subtitle"></p>
+          <p id="end-subtitle" class="end-subtitle hidden"></p>
 
           <div class="end-stats">
             <div class="stat-box">
@@ -277,8 +276,8 @@
               <strong id="end-round">1</strong>
             </div>
             <div class="stat-box">
-              <span>Altura final</span>
-              <strong id="end-wall">12.0m</strong>
+              <span>Distancia recorrida</span>
+              <strong id="end-distance">0m</strong>
             </div>
           </div>
 
@@ -289,7 +288,7 @@
             <button id="btn-play-again" type="button" class="cta-btn">
               Jugar de Nuevo (Espacio)
             </button>
-            <button id="btn-end-menu" type="button" class="ghost-btn">
+            <button id="btn-end-menu" type="button" class="cta-btn cta-secondary">
               Menú Principal
             </button>
           </div>

@@ -44,11 +44,11 @@ export function computeBotInput(
     bot.aiLapseTimer -= dt;
     if (bot.aiLapseTimer <= 0) {
       // Higher round & lower skill increase chance of a brief human-like misread
-      const lapseChance = Math.max(0.06, (1 - effectiveSkill) * 0.72 + (round - 1) * 0.035);
-      if (Math.random() < lapseChance * 0.45) {
-        bot.aiLapseDuration = 0.14 + (1 - effectiveSkill) * 0.24;
+      const lapseChance = Math.max(0.04, (1 - effectiveSkill) * 0.42 + (round - 1) * 0.065);
+      if (Math.random() < lapseChance * 0.4) {
+        bot.aiLapseDuration = 0.12 + (1 - effectiveSkill) * 0.2;
       }
-      bot.aiLapseTimer = 1.4 + Math.random() * 2.2;
+      bot.aiLapseTimer = 2.4 + Math.random() * 2.5;
     }
   }
 
@@ -97,53 +97,55 @@ export function computeBotInput(
     }
   }
 
-  // Trigger playful parabola hops on clear stretches
-  if (!nearestObs || nearestDist > mySpeed * 0.95) {
+  // Trigger playful parabola hops on clear stretches (evaluated on decision cadence)
+  if (!nearestObs || nearestDist > mySpeed * 1.35) {
     if (
       bot.aiPlayfulHopTimer <= 0 &&
-      (bot.aiStyle === 'hopper' || (bot.aiStyle === 'surfer' && Math.random() < 0.025)) &&
-      Math.random() < (bot.aiStyle === 'hopper' ? 0.065 : 0.02)
+      (bot.aiStyle === 'hopper' || (bot.aiStyle === 'surfer' && Math.random() < 0.15)) &&
+      Math.random() < (bot.aiStyle === 'hopper' ? 0.032 : 0.012)
     ) {
-      bot.aiPlayfulHopTimer = 0.55;
+      bot.aiPlayfulHopTimer = 0.48;
     }
   }
 
-  if (bot.aiPlayfulHopTimer > 0 && (!nearestObs || nearestDist > mySpeed * 0.7)) {
+  if (bot.aiPlayfulHopTimer > 0 && (!nearestObs || nearestDist > mySpeed * 0.85)) {
     // Climb deliberately over the top rim for a fun parabola!
     targetY = wallHeight + 1.35;
   } else if (nearestObs) {
-    const timeToHit = Math.max(0, nearestDist / mySpeed);
+    const timeToHit = Math.max(0, (nearestDist - nearestObs.halfWidthS * 0.5) / mySpeed);
     const futureObsY = evaluateObstacleY(nearestObs, simTime + timeToHit);
-    const safeClear = nearestObs.halfHeightY + 1.15;
+    const safeClear = nearestObs.halfHeightY + 1.45;
 
     const topClearY = futureObsY + safeClear;
     const bottomClearY = futureObsY - safeClear;
 
-    const canGoUnder = bottomClearY >= 0.78;
-    const canGoOverOnWall = topClearY <= wallHeight - 0.3;
+    const canGoUnder = bottomClearY >= 0.85;
+    const canGoOverOnWall = topClearY <= wallHeight - 0.35;
+    const predictedY = bot.y + bot.vy * 0.12;
 
     // Style bias: lowriders love ducking under, hoppers/surfers love going over or vaulting
     if (canGoUnder && canGoOverOnWall) {
       if (bot.aiStyle === 'lowrider' && bottomClearY >= 1.0) {
         targetY = bottomClearY;
-      } else if (bot.aiStyle === 'hopper' && topClearY > wallHeight * 0.65 && nearestDist < mySpeed * 0.65) {
+      } else if (bot.aiStyle === 'hopper' && topClearY > wallHeight * 0.68 && nearestDist < mySpeed * 0.68) {
         targetY = wallHeight + 1.25; // Parabola vault!
       } else {
         targetY =
-          Math.abs(bot.y - topClearY) <= Math.abs(bot.y - bottomClearY) ? topClearY : bottomClearY;
+          Math.abs(predictedY - topClearY) <= Math.abs(predictedY - bottomClearY)
+            ? topClearY
+            : bottomClearY;
       }
     } else if (canGoOverOnWall) {
       targetY = topClearY;
     } else if (canGoUnder) {
-      // Sometimes hoppers/aces parabola-vault instead of diving low
-      if ((bot.aiStyle === 'hopper' || effectiveSkill > 0.82) && bot.y > wallHeight * 0.55 && Math.random() < 0.35) {
+      if ((bot.aiStyle === 'hopper' || effectiveSkill > 0.82) && bot.y > wallHeight * 0.58 && Math.random() < 0.25) {
         targetY = wallHeight + 1.25;
       } else {
         targetY = bottomClearY;
       }
     } else {
       // Thin wall: skilled/hopper bots vault over via parabola!
-      targetY = effectiveSkill > 0.56 ? wallHeight + 1.25 : wallHeight * 0.76;
+      targetY = effectiveSkill > 0.54 ? wallHeight + 1.25 : wallHeight * 0.76;
     }
   }
 

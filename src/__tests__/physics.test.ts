@@ -20,6 +20,7 @@ function makeRunner(overrides: Partial<RunnerState> = {}): RunnerState {
     outOffset: 0,
     outVel: 0,
     lapProgress: 0,
+    distanceTraveled: 0,
     lateralJitter: 0,
     speedFactor: 1,
     tumbleRotX: 0,

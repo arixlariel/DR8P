@@ -1,8 +1,17 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import type { GameMode, ParticipantInput } from '../core/types';
 
+export function isTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)
+  );
+}
+
 export class InputManager {
   private pressedCodes = new Set<string>();
+  private touchPlayerPointers = new Map<number, Set<number>>();
   private pointerDown = false;
   private gameplayActive = false;
   private emoteHandler: ((emoteIndex: number) => void) | null = null;
@@ -25,11 +34,39 @@ export class InputManager {
     this.gameplayActive = active;
     if (!active) {
       this.pointerDown = false;
+      this.touchPlayerPointers.clear();
     }
   }
 
   public isCodePressed(code: string): boolean {
     return this.pressedCodes.has(code);
+  }
+
+  public setTouchPlayerHold(playerIndex: number, pointerId: number, active: boolean): void {
+    let set = this.touchPlayerPointers.get(playerIndex);
+    if (active) {
+      if (!set) {
+        set = new Set<number>();
+        this.touchPlayerPointers.set(playerIndex, set);
+      }
+      set.add(pointerId);
+    } else if (set) {
+      set.delete(pointerId);
+      if (set.size === 0) {
+        this.touchPlayerPointers.delete(playerIndex);
+      }
+    }
+  }
+
+  public isTouchPlayerHeld(playerIndex: number): boolean {
+    const set = this.touchPlayerPointers.get(playerIndex);
+    return set !== undefined && set.size > 0;
+  }
+
+  public isPlayerActive(playerIndex: number): boolean {
+    const preset = LOCAL_PLAYER_PRESETS[playerIndex];
+    if (!preset) return false;
+    return this.pressedCodes.has(preset.code) || this.isTouchPlayerHeld(playerIndex);
   }
 
   public getInputs(mode: GameMode, localPlayerCount: number): ParticipantInput[] {
@@ -39,7 +76,7 @@ export class InputManager {
         const preset = LOCAL_PLAYER_PRESETS[i];
         inputs.push({
           id: `p${i + 1}`,
-          hold: this.pressedCodes.has(preset.code),
+          hold: this.pressedCodes.has(preset.code) || this.isTouchPlayerHeld(i),
         });
       }
       return inputs;
@@ -89,6 +126,7 @@ export class InputManager {
 
   private onBlur = (): void => {
     this.pressedCodes.clear();
+    this.touchPlayerPointers.clear();
     this.pointerDown = false;
   };
 
