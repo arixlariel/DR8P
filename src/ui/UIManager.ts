@@ -33,6 +33,7 @@ const ICON_SPEAKER_MUTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 
 export class UIManager {
   private readonly hudTop = document.getElementById('hud-top')!;
+  private readonly hudRoundLabel = document.getElementById('hud-round-label')!;
   private readonly hudRoundVal = document.getElementById('hud-round-val')!;
   private readonly hudDistVal = document.getElementById('hud-dist-val')!;
   private readonly hudLapBar = document.getElementById('hud-lap-bar')!;
@@ -535,21 +536,15 @@ export class UIManager {
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
         if (snap.round0Stage > 0) {
-          this.showCallout(`RONDA 0 · ${snap.round0Stage}/3`, 1400);
-          const msg =
-            snap.round0Stage === 1
-              ? '¡DESEMPATE EN RONDA 0! · 3 ASALTOS PARA DECIDIR EL GANADOR (1/3)'
-              : snap.round0Stage === 2
-                ? '¡DESEMPATE EN RONDA 0! · ASALTO 2/3'
-                : '¡ÚLTIMO ASALTO DE DESEMPATE EN RONDA 0! (3/3)';
-          this.showTopNotice(msg, 3400);
+          this.showCallout(`VUELTA ${snap.round0Stage}/3`, 1400);
+          this.showTopNotice('¡DESEMPATE A 3 RONDAS!', 3400);
         } else {
           this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.mapNumber}`, 1400);
         }
       } else if (snap.phase === 'round_clear') {
         const label =
           snap.round0Stage > 0
-            ? `¡ASALTO ${snap.round0Stage}/3 SUPERADO!`
+            ? `¡VUELTA ${snap.round0Stage}/3 SUPERADA!`
             : `¡RONDA ${snap.mapNumber} SUPERADA!`;
         this.showCallout(label, 1350);
       } else if (snap.phase === 'game_over') {
@@ -569,8 +564,9 @@ export class UIManager {
 
     if (isMenu) return;
 
+    this.hudRoundLabel.textContent = snap.round0Stage > 0 ? 'VUELTA' : 'RONDA';
     this.hudRoundVal.textContent =
-      snap.round0Stage > 0 ? `0·${snap.round0Stage}/3` : String(snap.mapNumber);
+      snap.round0Stage > 0 ? `${snap.round0Stage}/3` : String(snap.mapNumber);
     this.hudDistVal.textContent = `${Math.floor(snap.totalDistance)}m`;
     this.hudLapBar.style.width = `${(snap.lapRatio * 100).toFixed(1)}%`;
 

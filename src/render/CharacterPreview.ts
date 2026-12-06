@@ -234,9 +234,9 @@ export function generateOptionThumbnails(baseColor = 0x6b7c9c): CustomizationThu
         visor: 'classic',
         flame: f.id,
       },
-      [0.74, -0.06, -1.96],
-      [0, -0.18, -0.36],
-      0.16
+      [0.68, -0.1, -2.25],
+      [0, -0.24, -0.38],
+      0.2
     );
   }
 

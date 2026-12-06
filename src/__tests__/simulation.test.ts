@@ -213,12 +213,12 @@ describe('GameSimulation DR8P Mechanics', () => {
       const fifth = completeRound0();
       const sixth = completeRound0();
 
-      expect(first).toContain('Flúor');
-      expect(second).toContain('Flúor');
-      expect(third).toContain('Flúor');
+      expect(first).toBe('Estilo Flúor');
+      expect(second).toBe('Estilo Eléctrico');
+      expect(third).toBe('Estilo Tóxico');
       expect(new Set([first, second, third]).size).toBe(3);
-      expect(fourth).toBe('Gafas Láser');
-      expect(fifth).toBe('Llama Plasma');
+      expect(fourth).toBe('Accesorio Cyborg');
+      expect(fifth).toBe('Propulsor Plasma');
       expect(sixth).toBeNull();
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
@@ -238,11 +238,12 @@ describe('GameSimulation DR8P Mechanics', () => {
       expect(typeof skin.patternColor).toBe('number');
     }
 
+    expect(CUSTOM_VISORS.some((v) => v.id === 'classic' && v.label === 'Ninguno')).toBe(true);
     expect(CUSTOM_VISORS.some((v) => v.id === 'monocle' && v.label === 'Monóculo')).toBe(true);
     expect(CUSTOM_VISORS.some((v) => (v.id as string) === 'star')).toBe(false);
 
     const thrusterStyles = new Set(ALL_CUSTOM_FLAMES.map((f) => f.thrusterStyle));
-    expect(thrusterStyles.size).toBe(5);
+    expect(thrusterStyles).toEqual(new Set(['volcano', 'hose', 'cyber', 'trumpet', 'plasma_ring']));
 
     const def = getDefaultCustomization();
     expect(def.skinPattern).toBe(ALL_CUSTOM_COLORS[0].pattern);

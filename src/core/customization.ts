@@ -1,7 +1,7 @@
 export type HatKind = 'none' | 'cap' | 'antenna' | 'horns' | 'halo';
 export type VisorKind = 'classic' | 'cyclops' | 'shades' | 'monocle' | 'laser';
 export type FlameKind = 'fire' | 'cyan' | 'neon' | 'gold' | 'plasma';
-export type ThrusterStyle = 'rocket' | 'turbine' | 'cyber' | 'royal' | 'plasma_ring';
+export type ThrusterStyle = 'volcano' | 'hose' | 'cyber' | 'trumpet' | 'plasma_ring';
 
 export type SkinPattern =
   | 'freckles'
@@ -53,7 +53,7 @@ export interface PlayerCustomization {
 
 export const CUSTOM_COLORS: ColorOption[] = [
   {
-    label: 'Coral Pecas',
+    label: 'Coral',
     color: 0xff4d6d,
     accentColor: 0xffb3c1,
     cssColor: '#ff4d6d',
@@ -65,7 +65,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(circle 2.3px at 30% 46%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2px at 43% 58%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2.3px at 57% 58%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2px at 70% 46%, #fff5e4 95%, transparent 100%), radial-gradient(circle 1.8px at 50% 40%, #fff5e4 95%, transparent 100%), #ff4d6d',
   },
   {
-    label: 'Cian Vitíligo',
+    label: 'Vitíligo',
     color: 0x00bbf9,
     accentColor: 0x90e0ef,
     cssColor: '#00bbf9',
@@ -77,7 +77,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(ellipse 52% 40% at 24% 30%, #f8fafc 94%, transparent 100%), radial-gradient(ellipse 46% 36% at 78% 74%, #f8fafc 94%, transparent 100%), #00bbf9',
   },
   {
-    label: 'Menta Lunares',
+    label: 'Menta',
     color: 0x06d6a0,
     accentColor: 0xb5fff4,
     cssColor: '#06d6a0',
@@ -89,7 +89,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(circle 3.4px at 26% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 74% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 50% 54%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 28% 80%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 72% 80%, #0b2545 94%, transparent 100%), #06d6a0',
   },
   {
-    label: 'Oro Rayas',
+    label: 'Abejita',
     color: 0xffd166,
     accentColor: 0xfff3b0,
     cssColor: '#f5b700',
@@ -101,7 +101,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'repeating-linear-gradient(-35deg, #f5b700 0px, #f5b700 4.5px, #1e293b 4.5px, #1e293b 8.5px)',
   },
   {
-    label: 'Morado Manchas',
+    label: 'Pitufo',
     color: 0x9b5de5,
     accentColor: 0xd9b8ff,
     cssColor: '#9b5de5',
@@ -113,7 +113,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(ellipse 36% 26% at 28% 32%, #fef08a 92%, transparent 100%), radial-gradient(ellipse 28% 38% at 72% 40%, #fef08a 92%, transparent 100%), radial-gradient(ellipse 34% 24% at 48% 78%, #fef08a 92%, transparent 100%), #9b5de5',
   },
   {
-    label: 'Naranja Bandana',
+    label: 'Bandana',
     color: 0xff7b00,
     accentColor: 0xffc38a,
     cssColor: '#ff7b00',
@@ -125,7 +125,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'linear-gradient(180deg, #ff7b00 0%, #ff7b00 30%, #111827 30%, #111827 56%, #fff7ed 56%, #fff7ed 64%, #ff7b00 64%, #ff7b00 100%)',
   },
   {
-    label: 'Lima Mejillas',
+    label: 'Lima',
     color: 0x8ac926,
     accentColor: 0xd9f99d,
     cssColor: '#8ac926',
@@ -137,7 +137,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(circle 4.4px at 26% 54%, #ff3b6b 92%, transparent 100%), radial-gradient(circle 4.4px at 74% 54%, #ff3b6b 92%, transparent 100%), radial-gradient(ellipse 42% 24% at 50% 78%, #f7fee7 92%, transparent 100%), #8ac926',
   },
   {
-    label: 'Nieve Panda',
+    label: 'Panda',
     color: 0xf8f9fa,
     accentColor: 0xcbd5e1,
     cssColor: '#e2e8f0',
@@ -152,7 +152,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
 
 export const SECRET_FLUORESCENT_COLORS: ColorOption[] = [
   {
-    label: 'Flúor Rosa',
+    label: 'Flúor',
     color: 0xff00aa,
     accentColor: 0xff99e6,
     cssColor: '#ff00aa',
@@ -165,29 +165,29 @@ export const SECRET_FLUORESCENT_COLORS: ColorOption[] = [
     fluorescent: true,
   },
   {
-    label: 'Flúor Verde',
-    color: 0x39ff14,
-    accentColor: 0xc2ffb3,
-    cssColor: '#39ff14',
-    pattern: 'toxic_splatter',
-    patternColor: 0x1b0b2e,
-    patternCssColor: '#1b0b2e',
-    noseColor: 0x14532d,
-    swatchCss:
-      'radial-gradient(circle 5.2px at 34% 34%, #1b0b2e 92%, transparent 100%), radial-gradient(circle 3.4px at 68% 28%, #1b0b2e 92%, transparent 100%), radial-gradient(circle 4.4px at 64% 68%, #1b0b2e 92%, transparent 100%), radial-gradient(circle 2.4px at 28% 72%, #1b0b2e 92%, transparent 100%), #39ff14',
-    fluorescent: true,
-  },
-  {
-    label: 'Flúor Volt',
-    color: 0xeaff00,
-    accentColor: 0xfcffb2,
-    cssColor: '#eaff00',
+    label: 'Eléctrico',
+    color: 0x00f0ff,
+    accentColor: 0xb8fbff,
+    cssColor: '#00f0ff',
     pattern: 'volt_bolts',
     patternColor: 0x0f172a,
     patternCssColor: '#0f172a',
-    noseColor: 0x422006,
+    noseColor: 0x0c4a6e,
     swatchCss:
-      'linear-gradient(125deg, #eaff00 0%, #eaff00 36%, #0f172a 36%, #0f172a 48%, #ffffff 48%, #ffffff 55%, #0f172a 55%, #0f172a 66%, #eaff00 66%, #eaff00 100%)',
+      'linear-gradient(125deg, #00f0ff 0%, #00f0ff 33%, #0f172a 33%, #0f172a 45%, #ffffff 45%, #ffffff 54%, #1e1b4b 54%, #1e1b4b 66%, #00f0ff 66%, #00f0ff 100%)',
+    fluorescent: true,
+  },
+  {
+    label: 'Tóxico',
+    color: 0x39ff14,
+    accentColor: 0xc8ff9e,
+    cssColor: '#39ff14',
+    pattern: 'toxic_splatter',
+    patternColor: 0x2e1065,
+    patternCssColor: '#2e1065',
+    noseColor: 0x14532d,
+    swatchCss:
+      'radial-gradient(circle 6px at 50% 50%, #2e1065 0%, #2e1065 44%, #39ff14 46%, #39ff14 66%, #2e1065 68%, #2e1065 88%, transparent 90%), radial-gradient(circle 3.6px at 22% 24%, #2e1065 92%, transparent 100%), radial-gradient(circle 3.2px at 80% 78%, #2e1065 92%, transparent 100%), #39ff14',
     fluorescent: true,
   },
 ];
@@ -203,23 +203,23 @@ export const CUSTOM_HATS: Array<{ id: HatKind; label: string }> = [
 ];
 
 export const CUSTOM_VISORS: Array<{ id: VisorKind; label: string }> = [
-  { id: 'classic', label: 'Clásico' },
+  { id: 'classic', label: 'Ninguno' },
   { id: 'cyclops', label: 'Cíclope' },
   { id: 'shades', label: 'Gafas' },
   { id: 'monocle', label: 'Monóculo' },
 ];
 
 export const SECRET_VISORS: Array<{ id: VisorKind; label: string }> = [
-  { id: 'laser', label: 'Láser' },
+  { id: 'laser', label: 'Cyborg' },
 ];
 
 export const ALL_CUSTOM_VISORS = [...CUSTOM_VISORS, ...SECRET_VISORS];
 
 export const CUSTOM_FLAMES: FlameOption[] = [
-  { id: 'fire', label: 'Fuego', outer: 0xff6b00, inner: 0xfff07c, thrusterStyle: 'rocket' },
-  { id: 'cyan', label: 'Cian', outer: 0x00bbf9, inner: 0xe0fbff, thrusterStyle: 'turbine' },
+  { id: 'fire', label: 'Volcán', outer: 0xff6b00, inner: 0xfff07c, thrusterStyle: 'volcano' },
+  { id: 'cyan', label: 'Manguera', outer: 0x00bbf9, inner: 0xe0fbff, thrusterStyle: 'hose' },
   { id: 'neon', label: 'Neón', outer: 0xff4d6d, inner: 0xffd6e0, thrusterStyle: 'cyber' },
-  { id: 'gold', label: 'Dorada', outer: 0xf59e0b, inner: 0xffffff, thrusterStyle: 'royal' },
+  { id: 'gold', label: 'Trompeta', outer: 0xf59e0b, inner: 0xffffff, thrusterStyle: 'trumpet' },
 ];
 
 export const SECRET_FLAMES: FlameOption[] = [
@@ -272,12 +272,12 @@ export function unlockNextRound0Reward(): { count: number; newlyUnlockedLabel: s
     // Ignore storage errors
   }
   if (next <= SECRET_FLUORESCENT_COLORS.length) {
-    return { count: next, newlyUnlockedLabel: `Color ${SECRET_FLUORESCENT_COLORS[next - 1].label}` };
+    return { count: next, newlyUnlockedLabel: `Estilo ${SECRET_FLUORESCENT_COLORS[next - 1].label}` };
   }
   if (next === 4) {
-    return { count: next, newlyUnlockedLabel: `Gafas ${SECRET_VISORS[0].label}` };
+    return { count: next, newlyUnlockedLabel: `Accesorio ${SECRET_VISORS[0].label}` };
   }
-  return { count: next, newlyUnlockedLabel: `Llama ${SECRET_FLAMES[0].label}` };
+  return { count: next, newlyUnlockedLabel: `Propulsor ${SECRET_FLAMES[0].label}` };
 }
 
 export function getUnlockedColors(unlockCount = loadSecretColorUnlockCount()): ColorOption[] {
