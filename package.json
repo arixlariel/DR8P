@@ -1,0 +1,22 @@
+{
+  "name": "eight-drop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fast, frenetic 3D arcade figure-8 wall-runner web game",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}

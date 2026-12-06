@@ -1,0 +1,127 @@
+import { START_S, TRACK_LENGTH, wrapS } from './track';
+import type { ObstacleDef, ObstacleKind } from './types';
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Evaluates the vertical center Y of an obstacle at simulation time `simTime`.
+ */
+export function evaluateObstacleY(obs: ObstacleDef, simTime: number): number {
+  if (obs.amplitude <= 0 || obs.frequency <= 0) {
+    return obs.baseY;
+  }
+  return obs.baseY + Math.sin(simTime * obs.frequency + obs.phase) * obs.amplitude;
+}
+
+/**
+ * Generates fair, readable rhythmic obstacles for a round.
+ * Moving saws and pistons dominate; early rounds (1-3) mix in simple static bumpers.
+ */
+export function generateRoundObstacles(
+  round: number,
+  wallHeight: number,
+  speed: number,
+  seed = round * 7919 + 1337
+): ObstacleDef[] {
+  const rng = mulberry32(seed);
+  const obstacles: ObstacleDef[] = [];
+
+  const safeStart = 46;
+  const safeEnd = 20;
+  const usableLength = TRACK_LENGTH - safeStart - safeEnd;
+  const minGap = Math.max(20, speed * 0.78);
+  const maxFit = Math.floor(usableLength / minGap);
+  const targetCount = Math.min(maxFit, Math.min(20, 6 + Math.floor((round - 1) * 1.45)));
+
+  if (targetCount <= 0) return obstacles;
+
+  const slotSize = usableLength / targetCount;
+
+  for (let i = 0; i < targetCount; i++) {
+    const jitter = (rng() - 0.5) * slotSize * 0.34;
+    const progressS = safeStart + (i + 0.5) * slotSize + jitter;
+    const s = wrapS(START_S + progressS);
+
+    // Choose obstacle kind: mostly rhythmic moving saws & pistons, occasional static bumper in rounds 1-3
+    const roll = rng();
+    let kind: ObstacleKind;
+    if (round <= 3 && roll < 0.24) {
+      kind = 'bumper';
+    } else if (roll < 0.62) {
+      kind = 'saw';
+    } else {
+      kind = 'piston';
+    }
+
+    // Scale obstacle size proportionally on thin walls so a passable gap or parabola vault always exists
+    const maxAllowedHalfH = Math.max(0.45, wallHeight * 0.22);
+
+    if (kind === 'bumper') {
+      const halfHeightY = Math.min(0.75, maxAllowedHalfH);
+      const lowOrHigh = rng() < 0.5 ? 0.28 : 0.72;
+      const baseY = Math.max(halfHeightY + 0.35, Math.min(wallHeight - halfHeightY - 0.35, wallHeight * lowOrHigh));
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY,
+        amplitude: 0,
+        frequency: 0,
+        phase: 0,
+        halfWidthS: 1.55,
+        halfHeightY,
+        protrusion: 1.15,
+      });
+    } else if (kind === 'saw') {
+      const halfHeightY = Math.min(0.95, maxAllowedHalfH * 1.05);
+      const margin = halfHeightY + 0.3;
+      const usableH = Math.max(0.4, wallHeight - margin * 2);
+      const baseY = wallHeight * 0.5;
+      const amplitude = usableH * (0.36 + rng() * 0.14);
+      const frequency = (1.9 + Math.min(2.2, (round - 1) * 0.24)) * (0.85 + rng() * 0.3);
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY,
+        amplitude,
+        frequency,
+        phase: rng() * Math.PI * 2,
+        halfWidthS: 1.05,
+        halfHeightY,
+        protrusion: 1.18,
+      });
+    } else {
+      // Piston: wider block oscillating vertically
+      const halfHeightY = Math.min(0.85, maxAllowedHalfH);
+      const margin = halfHeightY + 0.3;
+      const usableH = Math.max(0.4, wallHeight - margin * 2);
+      const baseY = wallHeight * 0.5;
+      const amplitude = usableH * (0.38 + rng() * 0.12);
+      const frequency = (1.6 + Math.min(2.0, (round - 1) * 0.22)) * (0.85 + rng() * 0.3);
+      obstacles.push({
+        id: i + 1,
+        kind,
+        s,
+        baseY,
+        amplitude,
+        frequency,
+        phase: rng() * Math.PI * 2,
+        halfWidthS: 1.7,
+        halfHeightY,
+        protrusion: 1.22,
+      });
+    }
+  }
+
+  return obstacles;
+}

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>EIGHT DROP — 3D Figure-8 Arcade</title>
+  </head>
+  <body>
+    <div id="game-canvas-host" aria-label="Escena 3D del juego"></div>
+
+    <div id="ui-layer">
+      <!-- Top In-Game HUD -->
+      <header id="hud-top" class="hud-top hidden">
+        <div class="hud-pill hud-round">
+          <span class="hud-label">RONDA</span>
+          <strong id="hud-round-val" class="hud-value">1</strong>
+        </div>
+
+        <div class="hud-pill hud-wall">
+          <div class="hud-wall-head">
+            <span class="hud-label">ALTURA PARED</span>
+            <strong id="hud-wall-val" class="hud-value">12.0m</strong>
+          </div>
+          <div class="wall-bar-track">
+            <div id="hud-wall-bar" class="wall-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-pill hud-lap">
+          <div class="hud-wall-head">
+            <span class="hud-label">VUELTA</span>
+            <strong id="hud-alive-val" class="hud-value">20 / 20</strong>
+          </div>
+          <div class="lap-bar-track">
+            <div id="hud-lap-bar" class="lap-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-mute" type="button" class="icon-btn" aria-label="Silenciar audio" title="Audio">
+            🔊
+          </button>
+          <button id="btn-back-menu" type="button" class="icon-btn" aria-label="Volver al menú" title="Menú">
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Center Callout -->
+      <div id="center-callout" class="center-callout hidden" aria-live="polite"></div>
+
+      <!-- Bottom HUD Strip -->
+      <footer id="hud-bottom" class="hud-bottom hidden">
+        <div id="solo-hint" class="solo-hint hidden">
+          Mantén <kbd>ESPACIO</kbd> o <kbd>CLICK</kbd> para subir · Suelta para caer · ¡Salta por arriba en parábola!
+        </div>
+        <div id="local-roster" class="local-roster hidden"></div>
+      </footer>
+
+      <!-- Main Menu Overlay -->
+      <main id="menu-screen" class="menu-screen">
+        <div class="menu-card">
+          <div class="brand-badge">ARCADE 3D · FIGURA EN 8</div>
+          <h1 class="game-title">EIGHT DROP</h1>
+          <p class="game-subtitle">
+            Cae desde el cielo, agárrate al muro exterior del 8 y sobrevive mientras la pared se encoge en cada ronda.
+          </p>
+
+          <div class="records-row">
+            <div class="record-chip">
+              <span>🏆 Torneos Ganados</span>
+              <strong id="rec-wins">0</strong>
+            </div>
+            <div class="record-chip">
+              <span>🔥 Mejor Supervivencia</span>
+              <strong id="rec-survival">Ronda 1</strong>
+            </div>
+          </div>
+
+          <section class="mode-grid" aria-label="Modos de juego">
+            <button id="btn-mode-tournament" type="button" class="mode-btn mode-btn-primary">
+              <span class="mode-emoji">👑</span>
+              <span class="mode-meta">
+                <strong>Torneo vs Bots</strong>
+                <small>20 participantes · Eliminación progresiva</small>
+              </span>
+            </button>
+
+            <button id="btn-mode-survival" type="button" class="mode-btn mode-btn-accent">
+              <span class="mode-emoji">⚡</span>
+              <span class="mode-meta">
+                <strong>Supervivencia Solo</strong>
+                <small>Rondas infinitas · Bate tu récord</small>
+              </span>
+            </button>
+
+            <button id="btn-mode-local" type="button" class="mode-btn mode-btn-local">
+              <span class="mode-emoji">🎮</span>
+              <span class="mode-meta">
+                <strong>Multijugador Local</strong>
+                <small>2 a 6 jugadores en un teclado</small>
+              </span>
+            </button>
+          </section>
+
+          <!-- Local 2-6P Setup Drawer -->
+          <section id="local-setup" class="local-setup hidden" aria-label="Configuración multijugador local">
+            <div class="local-setup-head">
+              <div>
+                <strong>Jugadores Locales</strong>
+                <div class="player-count-pills" id="player-count-pills">
+                  <button type="button" class="count-pill active" data-count="2">2P</button>
+                  <button type="button" class="count-pill" data-count="3">3P</button>
+                  <button type="button" class="count-pill" data-count="4">4P</button>
+                  <button type="button" class="count-pill" data-count="5">5P</button>
+                  <button type="button" class="count-pill" data-count="6">6P</button>
+                </div>
+              </div>
+
+              <label class="bots-toggle">
+                <input id="toggle-local-bots" type="checkbox" checked />
+                <span>Rellenar con Bots</span>
+              </label>
+            </div>
+
+            <p class="key-test-note">Pulsa tu tecla ahora para probarla antes de empezar:</p>
+            <div id="local-key-test" class="local-key-test"></div>
+
+            <button id="btn-start-local" type="button" class="cta-btn">
+              ¡EMPEZAR LOCAL!
+            </button>
+          </section>
+
+          <div class="menu-footer">
+            <button id="btn-open-controls" type="button" class="ghost-btn">
+              Cómo jugar y Controles
+            </button>
+            <button id="btn-menu-mute" type="button" class="ghost-btn">
+              Audio: Activado
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Game Over / Victory Overlay -->
+      <section id="end-screen" class="end-screen hidden" aria-live="polite">
+        <div class="end-card">
+          <div id="end-badge" class="brand-badge">FIN DE PARTIDA</div>
+          <h2 id="end-title" class="end-title">¡ELIMINADO!</h2>
+          <p id="end-subtitle" class="end-subtitle"></p>
+
+          <div class="end-stats">
+            <div class="stat-box">
+              <span>Ronda alcanzada</span>
+              <strong id="end-round">1</strong>
+            </div>
+            <div class="stat-box">
+              <span>Altura final</span>
+              <strong id="end-wall">12.0m</strong>
+            </div>
+          </div>
+
+          <div class="end-actions">
+            <button id="btn-continue-endless" type="button" class="cta-btn cta-gold hidden">
+              Seguir en Modo Infinito
+            </button>
+            <button id="btn-play-again" type="button" class="cta-btn">
+              Jugar de Nuevo (Espacio)
+            </button>
+            <button id="btn-end-menu" type="button" class="ghost-btn">
+              Volver al Menú
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Native Accessible Controls Dialog -->
+    <dialog id="controls-dialog" closedby="any" aria-labelledby="controls-dialog-title">
+      <div class="dialog-shell">
+        <h1 id="controls-dialog-title">Cómo jugar a EIGHT DROP</h1>
+        <ul class="rules-list">
+          <li><strong>Cae y agárrate:</strong> Al inicio de cada ronda todos caen desde arriba sobre la pared exterior del circuito en 8.</li>
+          <li><strong>1 botón para sobrevivir:</strong> Mantén pulsado tu botón para subir por la pared; suéltalo para dejarte caer.</li>
+          <li><strong>Cuidado con el fondo:</strong> Si bajas del borde inferior caerás al vacío sin retorno.</li>
+          <li><strong>Parábola por arriba:</strong> Si subes por encima del borde superior saldrás volando en arco parabólico sin agarre hasta volver a caer al muro. ¡Úsalo para saltar obstáculos altos, pero prepárate para frenar la caída al aterrizar!</li>
+          <li><strong>Cada ronda es más extrema:</strong> La pared se vuelve cada vez más baja y la velocidad aumenta automáticamente.</li>
+        </ul>
+
+        <div class="controls-table">
+          <div><strong>1 Jugador:</strong> <kbd>Espacio</kbd>, <kbd>W</kbd>, <kbd>↑</kbd>, Click o Táctil</div>
+          <div><strong>Local 2–6P:</strong> <kbd>Q</kbd> (J1) · <kbd>C</kbd> (J2) · <kbd>B</kbd> (J3) · <kbd>M</kbd> (J4) · <kbd>P</kbd> (J5) · <kbd>Enter</kbd> (J6)</div>
+        </div>
+
+        <form method="dialog" class="dialog-actions">
+          <button type="submit" class="cta-btn" autofocus>¡Entendido!</button>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+import { RUNNER_RADIUS } from '../core/constants';
+import { sampleTrack } from '../core/track';
+import type { RunnerState } from '../core/types';
+
+interface RunnerMeshEntry {
+  root: THREE.Group;
+  bodyGroup: THREE.Group;
+  flameMesh: THREE.Mesh;
+  crownMesh: THREE.Mesh;
+  badgeSprite: THREE.Sprite | null;
+}
+
+export class RunnerVisuals {
+  public readonly group = new THREE.Group();
+  private entries = new Map<string, RunnerMeshEntry>();
+
+  private readonly bodyGeo = new THREE.CapsuleGeometry(0.42, 0.46, 6, 12);
+  private readonly visorGeo = new THREE.BoxGeometry(0.52, 0.24, 0.34);
+  private readonly eyeGeo = new THREE.SphereGeometry(0.065, 8, 6);
+  private readonly handGeo = new THREE.SphereGeometry(0.14, 8, 6);
+  private readonly packGeo = new THREE.BoxGeometry(0.38, 0.44, 0.24);
+  private readonly flameGeo = new THREE.ConeGeometry(0.18, 0.65, 8);
+  private readonly crownGeo = new THREE.ConeGeometry(0.24, 0.32, 5);
+
+  private readonly visorMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1b2e,
+    roughness: 0.15,
+    metalness: 0.35,
+  });
+  private readonly eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  private readonly packMat = new THREE.MeshStandardMaterial({
+    color: 0xeef1f7,
+    roughness: 0.3,
+    metalness: 0.2,
+  });
+  private readonly flameMat = new THREE.MeshBasicMaterial({ color: 0xffbe0b });
+  private readonly crownMat = new THREE.MeshStandardMaterial({
+    color: 0xffd166,
+    emissive: 0xff9f1c,
+    emissiveIntensity: 0.35,
+    roughness: 0.25,
+    metalness: 0.6,
+  });
+
+  public sync(runners: RunnerState[], elapsed: number): void {
+    const activeIds = new Set<string>();
+    let leadId = '';
+    let maxProgress = -Infinity;
+
+    for (const r of runners) {
+      activeIds.add(r.id);
+      if (r.status !== 'eliminated' && r.lapProgress > maxProgress) {
+        maxProgress = r.lapProgress;
+        leadId = r.id;
+      }
+    }
+
+    // Remove stale entries
+    for (const [id, entry] of this.entries.entries()) {
+      if (!activeIds.has(id)) {
+        this.group.remove(entry.root);
+        this.entries.delete(id);
+      }
+    }
+
+    for (const r of runners) {
+      let entry = this.entries.get(r.id);
+      if (!entry) {
+        entry = this.createEntry(r);
+        this.entries.set(r.id, entry);
+        this.group.add(entry.root);
+      }
+
+      // Hide fallen ragdolls after 3.2s
+      if (r.status === 'eliminated' && r.elimTime > 3.2) {
+        entry.root.visible = false;
+        continue;
+      }
+      entry.root.visible = true;
+
+      const sample = sampleTrack(r.s);
+      const radialDist = RUNNER_RADIUS + r.outOffset + r.lateralJitter * 0.22;
+      entry.root.position.set(
+        sample.x + sample.nx * radialDist,
+        r.y,
+        sample.z + sample.nz * radialDist
+      );
+
+      // Face along track tangent (tx, tz) with local +Z facing forward
+      const yaw = Math.atan2(sample.tx, sample.tz);
+      entry.root.rotation.set(0, yaw, 0);
+
+      // Apply squash-and-stretch and playful lean/tumble
+      const sy = r.squashY;
+      const sxz = 1 / Math.sqrt(Math.max(0.45, sy));
+      entry.bodyGroup.scale.set(sxz, sy, sxz);
+
+      if (r.status === 'eliminated') {
+        entry.bodyGroup.rotation.set(r.tumbleRotX, 0, r.tumbleRotZ);
+      } else if (r.status === 'airborne') {
+        const pitch = Math.max(-0.55, Math.min(0.55, -r.vy * 0.035));
+        entry.bodyGroup.rotation.set(pitch, 0, -0.22);
+      } else {
+        const climbTilt = r.holdingInput ? -0.18 : 0.14;
+        const wiggle = Math.sin(elapsed * 18 + r.s * 0.3) * 0.06;
+        entry.bodyGroup.rotation.set(climbTilt, 0, wiggle);
+      }
+
+      // Jetpack flame visibility
+      const thrusting = r.holdingInput && r.status === 'clinging';
+      entry.flameMesh.visible = thrusting;
+      if (thrusting) {
+        const flicker = 0.85 + Math.sin(elapsed * 45 + r.playerIndex * 2) * 0.28;
+        entry.flameMesh.scale.set(1, flicker, 1);
+      }
+
+      // Leader crown
+      entry.crownMesh.visible = r.id === leadId && r.status !== 'eliminated';
+      if (entry.crownMesh.visible) {
+        entry.crownMesh.rotation.y = elapsed * 2.4;
+      }
+
+      if (entry.badgeSprite) {
+        entry.badgeSprite.visible = r.status !== 'eliminated';
+      }
+    }
+  }
+
+  private createEntry(r: RunnerState): RunnerMeshEntry {
+    const root = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: r.color,
+      roughness: 0.32,
+      metalness: 0.05,
+    });
+    const body = new THREE.Mesh(this.bodyGeo, bodyMat);
+    body.castShadow = true;
+    bodyGroup.add(body);
+
+    // Visor + eyes facing forward (+Z)
+    const visor = new THREE.Mesh(this.visorGeo, this.visorMat);
+    visor.position.set(0, 0.22, 0.28);
+    bodyGroup.add(visor);
+
+    const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
+    eyeL.position.set(-0.13, 0.23, 0.43);
+    const eyeR = new THREE.Mesh(this.eyeGeo, this.eyeMat);
+    eyeR.position.set(0.13, 0.23, 0.43);
+    bodyGroup.add(eyeL, eyeR);
+
+    // Gripping hands reaching inward toward the wall (+X when facing +Z along CCW)
+    const accentMat = new THREE.MeshStandardMaterial({ color: r.accentColor, roughness: 0.35 });
+    const handTop = new THREE.Mesh(this.handGeo, accentMat);
+    handTop.position.set(0.42, 0.12, 0.16);
+    const handBot = new THREE.Mesh(this.handGeo, accentMat);
+    handBot.position.set(0.42, -0.14, -0.12);
+    bodyGroup.add(handTop, handBot);
+
+    // Mini jetpack on back/outward side (-X)
+    const pack = new THREE.Mesh(this.packGeo, this.packMat);
+    pack.position.set(-0.32, 0.02, -0.2);
+    bodyGroup.add(pack);
+
+    const flameMesh = new THREE.Mesh(this.flameGeo, this.flameMat);
+    flameMesh.rotation.x = Math.PI;
+    flameMesh.position.set(-0.32, -0.45, -0.2);
+    flameMesh.visible = false;
+    bodyGroup.add(flameMesh);
+
+    // Leader crown
+    const crownMesh = new THREE.Mesh(this.crownGeo, this.crownMat);
+    crownMesh.position.set(0, 0.92, 0);
+    crownMesh.visible = false;
+    bodyGroup.add(crownMesh);
+
+    let badgeSprite: THREE.Sprite | null = null;
+    if (!r.isBot) {
+      badgeSprite = this.createBadgeSprite(r.name, r.color);
+      badgeSprite.position.set(0, 1.55, 0);
+      root.add(badgeSprite);
+    }
+
+    return { root, bodyGroup, flameMesh, crownMesh, badgeSprite };
+  }
+
+  private createBadgeSprite(label: string, colorHex: number): THREE.Sprite {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 72;
+    const ctx = canvas.getContext('2d')!;
+
+    const colorStr = `#${colorHex.toString(16).padStart(6, '0')}`;
+    ctx.fillStyle = 'rgba(16, 18, 34, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(14, 8, 132, 46, 22);
+    ctx.fill();
+
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = colorStr;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 30px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 80, 32);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(2.2, 1.0, 1);
+    sprite.renderOrder = 20;
+    return sprite;
+  }
+}

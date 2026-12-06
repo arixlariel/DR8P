@@ -1,0 +1,122 @@
+import type { PlayerPreset, RoundConfig } from './types';
+
+// Analytical Figure-8 dimensions
+export const R_LOBE = 32;
+export const D_LOBE = 31;
+export const R_FILLET = 10;
+export const R_HOLE = 13;
+
+// Physics constants
+export const GRAVITY_WALL = 38;
+export const CLIMB_ACCEL = 82;
+export const MAX_CLIMB_VY = 16.5;
+export const MAX_FALL_VY = -18.5;
+export const GRAVITY_AIR = 34;
+export const RUNNER_RADIUS = 0.55;
+export const BOTTOM_DEATH_Y = -0.35;
+export const AIR_CLEARANCE_OFFSET = 1.32;
+
+// Round timing
+export const DROP_IN_DURATION = 1.15;
+export const ROUND_CLEAR_DURATION = 1.45;
+export const DROP_GRACE_DURATION = 0.45;
+export const TOURNAMENT_BOT_TOTAL = 20;
+
+export const LOCAL_PLAYER_PRESETS: PlayerPreset[] = [
+  {
+    index: 0,
+    label: 'P1',
+    name: 'J1',
+    code: 'KeyQ',
+    keyDisplay: 'Q',
+    color: 0xff4d6d,
+    accentColor: 0xffb3c1,
+    cssColor: '#ff4d6d',
+  },
+  {
+    index: 1,
+    label: 'P2',
+    name: 'J2',
+    code: 'KeyC',
+    keyDisplay: 'C',
+    color: 0x00bbf9,
+    accentColor: 0x90e0ef,
+    cssColor: '#00bbf9',
+  },
+  {
+    index: 2,
+    label: 'P3',
+    name: 'J3',
+    code: 'KeyB',
+    keyDisplay: 'B',
+    color: 0x00f5d4,
+    accentColor: 0xb5fff4,
+    cssColor: '#00d9b8',
+  },
+  {
+    index: 3,
+    label: 'P4',
+    name: 'J4',
+    code: 'KeyM',
+    keyDisplay: 'M',
+    color: 0xfee440,
+    accentColor: 0xfff3b0,
+    cssColor: '#f5b700',
+  },
+  {
+    index: 4,
+    label: 'P5',
+    name: 'J5',
+    code: 'KeyP',
+    keyDisplay: 'P',
+    color: 0x9b5de5,
+    accentColor: 0xd9b8ff,
+    cssColor: '#9b5de5',
+  },
+  {
+    index: 5,
+    label: 'P6',
+    name: 'J6',
+    code: 'Enter',
+    keyDisplay: 'ENTER',
+    color: 0xff7b00,
+    accentColor: 0xffc38a,
+    cssColor: '#ff7b00',
+  },
+];
+
+export const BOT_PALETTE: Array<{ color: number; accent: number }> = [
+  { color: 0xff595e, accent: 0xffca3a },
+  { color: 0x1982c4, accent: 0x8ac926 },
+  { color: 0x6a4c93, accent: 0xff924c },
+  { color: 0x2ec4b6, accent: 0xcbf3f0 },
+  { color: 0xff9f1c, accent: 0xffffff },
+  { color: 0xef476f, accent: 0xffd166 },
+  { color: 0x06d6a0, accent: 0x118ab2 },
+  { color: 0x8338ec, accent: 0xffbe0b },
+];
+
+export const BOT_NAMES = [
+  'Nube', 'Chispa', 'Bloop', 'Turbo', 'Mochi', 'Zuzu', 'Pipa', 'Kiko',
+  'Bombo', 'Lumi', 'Taco', 'Pixel', 'Brio', 'Nori', 'Rulo', 'Soda',
+  'Goma', 'Yoyo', 'Fizz', 'Bola',
+];
+
+export function getRoundConfig(round: number): RoundConfig {
+  const r = Math.max(1, round);
+  // Wall starts tall (12.0) and shrinks rapidly each round down to a razor-thin 2.75m
+  const wallHeight = Math.max(2.75, 2.5 + 9.5 * Math.pow(0.82, r - 1));
+  // Speed starts accessible (25 u/s) and ramps up frenetically toward 46 u/s
+  const speed = Math.min(46, 24.5 + (r - 1) * 2.25);
+  // Obstacle density climbs with rounds
+  const obstacleCount = Math.min(20, 6 + Math.floor((r - 1) * 1.45));
+  const paletteIndex = (r - 1) % 8;
+
+  return {
+    round: r,
+    wallHeight: Number(wallHeight.toFixed(2)),
+    speed: Number(speed.toFixed(2)),
+    obstacleCount,
+    paletteIndex,
+  };
+}

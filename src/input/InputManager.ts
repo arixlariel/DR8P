@@ -1,0 +1,90 @@
+import { LOCAL_PLAYER_PRESETS } from '../core/constants';
+import type { GameMode, ParticipantInput } from '../core/types';
+
+export class InputManager {
+  private pressedCodes = new Set<string>();
+  private pointerDown = false;
+  private gameplayActive = false;
+
+  constructor(private readonly canvasTarget: HTMLElement) {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+
+    this.canvasTarget.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+  }
+
+  public setGameplayActive(active: boolean): void {
+    this.gameplayActive = active;
+    if (!active) {
+      this.pointerDown = false;
+    }
+  }
+
+  public isCodePressed(code: string): boolean {
+    return this.pressedCodes.has(code);
+  }
+
+  public getInputs(mode: GameMode, localPlayerCount: number): ParticipantInput[] {
+    if (mode === 'local') {
+      const inputs: ParticipantInput[] = [];
+      for (let i = 0; i < localPlayerCount; i++) {
+        const preset = LOCAL_PLAYER_PRESETS[i];
+        inputs.push({
+          id: `p${i + 1}`,
+          hold: this.pressedCodes.has(preset.code),
+        });
+      }
+      return inputs;
+    }
+
+    const soloHold =
+      this.pointerDown ||
+      this.pressedCodes.has('Space') ||
+      this.pressedCodes.has('ArrowUp') ||
+      this.pressedCodes.has('KeyW');
+
+    return [{ id: 'p1', hold: soloHold }];
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (
+      this.gameplayActive &&
+      (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Enter')
+    ) {
+      e.preventDefault();
+    }
+    this.pressedCodes.add(e.code);
+  };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    this.pressedCodes.delete(e.code);
+  };
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (!this.gameplayActive) return;
+    if (e.button === 0 || e.pointerType !== 'mouse') {
+      this.pointerDown = true;
+    }
+  };
+
+  private onPointerUp = (): void => {
+    this.pointerDown = false;
+  };
+
+  private onBlur = (): void => {
+    this.pressedCodes.clear();
+    this.pointerDown = false;
+  };
+
+  public dispose(): void {
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.canvasTarget.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+  }
+}
