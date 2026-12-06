@@ -1,4 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import {
+  ALL_CUSTOM_COLORS,
+  ALL_CUSTOM_FLAMES,
+  CUSTOM_VISORS,
+  getDefaultCustomization,
+  loadCustomization,
+} from '../core/customization';
 import { GameSimulation } from '../core/simulation';
 import { TRACK_LENGTH, getTrackLength } from '../core/track';
 
@@ -213,6 +220,63 @@ describe('GameSimulation DR8P Mechanics', () => {
       expect(fourth).toBe('Gafas Láser');
       expect(fifth).toBe('Llama Plasma');
       expect(sixth).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
+
+  it('defines 11 unique skin patterns, monocle visor fallback from legacy star, and 5 distinct thruster styles', () => {
+    expect(ALL_CUSTOM_COLORS.length).toBe(11);
+    const patterns = new Set(ALL_CUSTOM_COLORS.map((c) => c.pattern));
+    expect(patterns.size).toBe(11);
+    for (const skin of ALL_CUSTOM_COLORS) {
+      expect(skin.swatchCss.length).toBeGreaterThan(0);
+      expect(skin.patternCssColor.length).toBeGreaterThan(0);
+      expect(typeof skin.patternColor).toBe('number');
+    }
+
+    expect(CUSTOM_VISORS.some((v) => v.id === 'monocle' && v.label === 'Monóculo')).toBe(true);
+    expect(CUSTOM_VISORS.some((v) => (v.id as string) === 'star')).toBe(false);
+
+    const thrusterStyles = new Set(ALL_CUSTOM_FLAMES.map((f) => f.thrusterStyle));
+    expect(thrusterStyles.size).toBe(5);
+
+    const def = getDefaultCustomization();
+    expect(def.skinPattern).toBe(ALL_CUSTOM_COLORS[0].pattern);
+    expect(def.patternColor).toBe(ALL_CUSTOM_COLORS[0].patternColor);
+
+    const store = new Map<string, string>();
+    store.set(
+      'dr8p_custom_p1_v1',
+      JSON.stringify({
+        name: 'Scout',
+        color: ALL_CUSTOM_COLORS[1].color,
+        visor: 'star',
+        hat: 'cap',
+        flame: 'cyan',
+      })
+    );
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+        key: () => null,
+        length: 0,
+      },
+    });
+    try {
+      const loaded = loadCustomization();
+      expect(loaded.visor).toBe('classic');
+      expect(loaded.skinPattern).toBe(ALL_CUSTOM_COLORS[1].pattern);
+      expect(loaded.patternColor).toBe(ALL_CUSTOM_COLORS[1].patternColor);
+      expect(loaded.noseColor).toBe(ALL_CUSTOM_COLORS[1].noseColor);
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
         configurable: true,

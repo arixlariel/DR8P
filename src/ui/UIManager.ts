@@ -1,6 +1,7 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import {
   CUSTOM_HATS,
+  getColorOptionByColor,
   getUnlockedColors,
   getUnlockedFlames,
   getUnlockedVisors,
@@ -68,6 +69,7 @@ export class UIManager {
   private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
   private readonly customizePreviewHost = document.getElementById('customize-preview-host')!;
   private readonly customNameInput = document.getElementById('customize-name-input') as HTMLInputElement;
+  private readonly customSkinNameEl = document.getElementById('custom-skin-name')!;
   private readonly customColorsEl = document.getElementById('custom-colors')!;
   private readonly customHatsEl = document.getElementById('custom-hats')!;
   private readonly customVisorsEl = document.getElementById('custom-visors')!;
@@ -257,18 +259,21 @@ export class UIManager {
 
   private renderCustomizePanel(): void {
     this.charPreview.setCustomization(this.customization);
+    this.customSkinNameEl.textContent = getColorOptionByColor(this.customization.color).label;
 
     this.customColorsEl.innerHTML = '';
     for (const c of getUnlockedColors()) {
       const btn = document.createElement('button');
+      const isActive = this.customization.color === c.color;
       btn.type = 'button';
-      btn.className = `custom-swatch ${this.customization.color === c.color ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
-      btn.style.background = c.cssColor;
+      btn.className = `custom-swatch ${isActive ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
+      btn.style.background = c.swatchCss;
       if (c.fluorescent) {
         btn.style.color = c.cssColor;
       }
       btn.title = c.label;
       btn.setAttribute('aria-label', c.label);
+      btn.setAttribute('aria-pressed', String(isActive));
       btn.addEventListener('click', () => {
         this.customization = {
           ...this.customization,
@@ -276,6 +281,9 @@ export class UIManager {
           accentColor: c.accentColor,
           cssColor: c.cssColor,
           fluorescent: Boolean(c.fluorescent),
+          skinPattern: c.pattern,
+          patternColor: c.patternColor,
+          noseColor: c.noseColor,
         };
         this.callbacks.onChangeCustomization(this.customization);
         this.renderCustomizePanel();
