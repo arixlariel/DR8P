@@ -2,16 +2,26 @@ export type HatKind = 'none' | 'cap' | 'antenna' | 'horns' | 'halo';
 export type VisorKind = 'classic' | 'cyclops' | 'shades' | 'star';
 export type FlameKind = 'fire' | 'cyan' | 'neon' | 'gold';
 
-export interface PlayerCustomization {
+export interface ColorOption {
+  label: string;
   color: number;
   accentColor: number;
   cssColor: string;
+  fluorescent?: boolean;
+}
+
+export interface PlayerCustomization {
+  name: string;
+  color: number;
+  accentColor: number;
+  cssColor: string;
+  fluorescent?: boolean;
   hat: HatKind;
   visor: VisorKind;
   flame: FlameKind;
 }
 
-export const CUSTOM_COLORS: Array<{ label: string; color: number; accentColor: number; cssColor: string }> = [
+export const CUSTOM_COLORS: ColorOption[] = [
   { label: 'Coral', color: 0xff4d6d, accentColor: 0xffb3c1, cssColor: '#ff4d6d' },
   { label: 'Cian', color: 0x00bbf9, accentColor: 0x90e0ef, cssColor: '#00bbf9' },
   { label: 'Menta', color: 0x06d6a0, accentColor: 0xb5fff4, cssColor: '#06d6a0' },
@@ -20,6 +30,12 @@ export const CUSTOM_COLORS: Array<{ label: string; color: number; accentColor: n
   { label: 'Naranja', color: 0xff7b00, accentColor: 0xffc38a, cssColor: '#ff7b00' },
   { label: 'Lima', color: 0x8ac926, accentColor: 0xd9f99d, cssColor: '#8ac926' },
   { label: 'Nieve', color: 0xf8f9fa, accentColor: 0xcbd5e1, cssColor: '#e2e8f0' },
+];
+
+export const SECRET_FLUORESCENT_COLORS: ColorOption[] = [
+  { label: 'Flúor Rosa', color: 0xff00aa, accentColor: 0xff99e6, cssColor: '#ff00aa', fluorescent: true },
+  { label: 'Flúor Verde', color: 0x39ff14, accentColor: 0xc2ffb3, cssColor: '#39ff14', fluorescent: true },
+  { label: 'Flúor Volt', color: 0xeaff00, accentColor: 0xfcffb2, cssColor: '#eaff00', fluorescent: true },
 ];
 
 export const CUSTOM_HATS: Array<{ id: HatKind; label: string }> = [
@@ -45,12 +61,54 @@ export const CUSTOM_FLAMES: Array<{ id: FlameKind; label: string; outer: number;
 ];
 
 const CUSTOM_STORAGE_KEY = 'dr8p_custom_p1_v1';
+const SECRET_COLORS_STORAGE_KEY = 'dr8p_secret_colors_v1';
+
+export function sanitizePlayerName(raw: string): string {
+  const trimmed = raw.trim().slice(0, 14);
+  return trimmed.length > 0 ? trimmed : 'Tú';
+}
+
+export function loadSecretColorUnlockCount(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(SECRET_COLORS_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return 0;
+    return Math.max(0, Math.min(SECRET_FLUORESCENT_COLORS.length, parsed));
+  } catch {
+    return 0;
+  }
+}
+
+export function unlockNextSecretColor(): { count: number; newlyUnlocked: ColorOption | null } {
+  const current = loadSecretColorUnlockCount();
+  if (current >= SECRET_FLUORESCENT_COLORS.length) {
+    return { count: current, newlyUnlocked: null };
+  }
+  const next = current + 1;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SECRET_COLORS_STORAGE_KEY, String(next));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { count: next, newlyUnlocked: SECRET_FLUORESCENT_COLORS[next - 1] };
+}
+
+export function getUnlockedColors(unlockCount = loadSecretColorUnlockCount()): ColorOption[] {
+  const clamped = Math.max(0, Math.min(SECRET_FLUORESCENT_COLORS.length, unlockCount));
+  return [...CUSTOM_COLORS, ...SECRET_FLUORESCENT_COLORS.slice(0, clamped)];
+}
 
 export function getDefaultCustomization(): PlayerCustomization {
   return {
+    name: 'Tú',
     color: CUSTOM_COLORS[0].color,
     accentColor: CUSTOM_COLORS[0].accentColor,
     cssColor: CUSTOM_COLORS[0].cssColor,
+    fluorescent: false,
     hat: 'none',
     visor: 'classic',
     flame: 'fire',
@@ -64,14 +122,18 @@ export function loadCustomization(): PlayerCustomization {
     const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
     if (!raw) return def;
     const parsed = JSON.parse(raw) as Partial<PlayerCustomization>;
-    const col = CUSTOM_COLORS.find((c) => c.color === parsed.color) ?? CUSTOM_COLORS[0];
+    const unlockedColors = getUnlockedColors();
+    const col = unlockedColors.find((c) => c.color === parsed.color) ?? CUSTOM_COLORS[0];
+    const name = typeof parsed.name === 'string' ? sanitizePlayerName(parsed.name) : def.name;
     const hat = CUSTOM_HATS.some((h) => h.id === parsed.hat) ? (parsed.hat as HatKind) : 'none';
     const visor = CUSTOM_VISORS.some((v) => v.id === parsed.visor) ? (parsed.visor as VisorKind) : 'classic';
     const flame = CUSTOM_FLAMES.some((f) => f.id === parsed.flame) ? (parsed.flame as FlameKind) : 'fire';
     return {
+      name,
       color: col.color,
       accentColor: col.accentColor,
       cssColor: col.cssColor,
+      fluorescent: Boolean(col.fluorescent),
       hat,
       visor,
       flame,

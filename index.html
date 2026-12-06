@@ -281,7 +281,21 @@
           </div>
 
           <aside id="customize-panel" class="customize-side-card" aria-label="Personalizar personaje">
-            <h2 class="customize-side-title">Tu Personaje</h2>
+            <div class="customize-name-row">
+              <label for="customize-name-input" class="visually-hidden">Tu nombre</label>
+              <input
+                id="customize-name-input"
+                class="customize-side-title-input"
+                type="text"
+                maxlength="14"
+                value="Tú"
+                placeholder="Tú"
+                aria-label="Tu nombre"
+              />
+              <span class="customize-name-edit-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </span>
+            </div>
             <div id="customize-preview-host" class="customize-preview-host" title="Arrastra para girar"></div>
 
             <div class="custom-row">

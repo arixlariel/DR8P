@@ -1,9 +1,11 @@
 import { EMOTES, LOCAL_PLAYER_PRESETS } from '../core/constants';
 import {
-  CUSTOM_COLORS,
   CUSTOM_FLAMES,
   CUSTOM_HATS,
   CUSTOM_VISORS,
+  getUnlockedColors,
+  loadSecretColorUnlockCount,
+  sanitizePlayerName,
   type PlayerCustomization,
 } from '../core/customization';
 import type { GameMode, GameSnapshot, SimEvent } from '../core/types';
@@ -65,6 +67,7 @@ export class UIManager {
   private readonly endAlive = document.getElementById('end-alive')!;
   private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
   private readonly customizePreviewHost = document.getElementById('customize-preview-host')!;
+  private readonly customNameInput = document.getElementById('customize-name-input') as HTMLInputElement;
   private readonly customColorsEl = document.getElementById('custom-colors')!;
   private readonly customHatsEl = document.getElementById('custom-hats')!;
   private readonly customVisorsEl = document.getElementById('custom-visors')!;
@@ -83,6 +86,7 @@ export class UIManager {
   private topNoticeTimeout: number | null = null;
   private endScreenTimeout: number | null = null;
   private lastPhase = '';
+  private lastUnlockedColorCount = loadSecretColorUnlockCount();
   private renderedTouchPadCount = 0;
   private readonly touchMode = isTouchDevice();
 
@@ -106,9 +110,9 @@ export class UIManager {
     this.syncAudioUI(initialVolume01, initialMuted);
   }
 
-  public updatePreview(elapsed: number): void {
+  public updatePreview(elapsed: number, dt = 1 / 60): void {
     if (!this.menuScreen.classList.contains('hidden')) {
-      this.charPreview.update(elapsed);
+      this.charPreview.update(elapsed, dt);
     }
   }
 
@@ -183,7 +187,32 @@ export class UIManager {
       this.callbacks.onContinueEndless();
     });
 
+    this.customNameInput.value = this.customization.name;
+    this.customNameInput.addEventListener('input', () => {
+      this.customization = {
+        ...this.customization,
+        name: sanitizePlayerName(this.customNameInput.value),
+      };
+      this.callbacks.onChangeCustomization(this.customization);
+    });
+    this.customNameInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (e.isComposing || e.keyCode === 229) return;
+        this.customNameInput.blur();
+      }
+    });
+    this.customNameInput.addEventListener('blur', () => {
+      const clean = sanitizePlayerName(this.customNameInput.value);
+      this.customNameInput.value = clean;
+      this.customization = { ...this.customization, name: clean };
+      this.callbacks.onChangeCustomization(this.customization);
+    });
+
     window.addEventListener('keydown', (e) => {
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
       if (e.code === 'Space' && !this.endScreen.classList.contains('hidden')) {
         e.preventDefault();
         this.callbacks.onStartGame(
@@ -223,11 +252,14 @@ export class UIManager {
     this.charPreview.setCustomization(this.customization);
 
     this.customColorsEl.innerHTML = '';
-    for (const c of CUSTOM_COLORS) {
+    for (const c of getUnlockedColors()) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `custom-swatch ${this.customization.color === c.color ? 'active' : ''}`;
+      btn.className = `custom-swatch ${this.customization.color === c.color ? 'active' : ''} ${c.fluorescent ? 'is-fluorescent' : ''}`;
       btn.style.background = c.cssColor;
+      if (c.fluorescent) {
+        btn.style.color = c.cssColor;
+      }
       btn.title = c.label;
       btn.setAttribute('aria-label', c.label);
       btn.addEventListener('click', () => {
@@ -236,6 +268,7 @@ export class UIManager {
           color: c.color,
           accentColor: c.accentColor,
           cssColor: c.cssColor,
+          fluorescent: Boolean(c.fluorescent),
         };
         this.callbacks.onChangeCustomization(this.customization);
         this.renderCustomizePanel();
@@ -476,6 +509,13 @@ export class UIManager {
     if (isMenu && this.emoteFeed.children.length > 0) {
       this.emoteFeed.innerHTML = '';
     }
+    if (isMenu) {
+      const unlockCount = loadSecretColorUnlockCount();
+      if (unlockCount !== this.lastUnlockedColorCount) {
+        this.lastUnlockedColorCount = unlockCount;
+        this.renderCustomizePanel();
+      }
+    }
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
@@ -498,6 +538,9 @@ export class UIManager {
             : `¡RONDA ${snap.mapNumber} SUPERADA!`;
         this.showCallout(label, 1350);
       } else if (snap.phase === 'game_over') {
+        if (snap.unlockedSecretColorLabel) {
+          this.showTopNotice(`¡COLOR SECRETO DESBLOQUEADO: ${snap.unlockedSecretColorLabel.toUpperCase()}!`, 4200);
+        }
         if (this.endScreenTimeout !== null) {
           window.clearTimeout(this.endScreenTimeout);
         }

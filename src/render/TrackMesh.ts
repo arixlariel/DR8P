@@ -428,54 +428,41 @@ export class TrackMesh {
     strip.position.set(0, 0.04, -3.2);
     this.flagGroup.add(strip);
 
-    // Bracket mounted right on the outer edge
-    const bracketGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.6, 10);
+    // Base bracket mounted cleanly near the outer edge
+    const poleZ = -0.35;
+    const bracketGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.55, 10);
     const bracket = new THREE.Mesh(bracketGeo, this.finialMat);
-    bracket.position.set(0, 0.1, 0.1);
+    bracket.position.set(0, 0.25, poleZ);
     this.flagGroup.add(bracket);
 
-    // 45-degree angled assembly hanging outward (+Z) and downward/diagonal from the edge
-    const angledRig = new THREE.Group();
-    // Tilt 45° outward from vertical (hanging out over the abyss at 45°)
-    angledRig.rotation.x = Math.PI * 0.25;
-    this.flagGroup.add(angledRig);
-
-    // Long flagpole extending at 45°
-    const poleLen = 11.2;
+    // Upright flagpole rising above the finish line
+    const poleLen = 7.8;
     const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, poleLen, 10);
     const pole = new THREE.Mesh(poleGeo, this.poleMat);
-    pole.position.set(0, poleLen * 0.5, 0);
+    pole.position.set(0, poleLen * 0.5, poleZ);
     pole.castShadow = true;
-    angledRig.add(pole);
+    this.flagGroup.add(pole);
 
-    const finialGeo = new THREE.SphereGeometry(0.36, 12, 10);
+    const finialGeo = new THREE.SphereGeometry(0.34, 12, 10);
     const finial = new THREE.Mesh(finialGeo, this.finialMat);
-    finial.position.set(0, poleLen, 0);
-    angledRig.add(finial);
+    finial.position.set(0, poleLen, poleZ);
+    this.flagGroup.add(finial);
 
-    // Elongated waving checkered flag cloth hanging along the 45° pole
-    const clothLen = 9.4;
-    const clothWidth = 3.2;
+    // Horizontal 2:1 checkered flag banner matching the 256x128 checker texture
+    const clothWidth = 5.6;
+    const clothHeight = 2.8;
     const segX = 24;
-    const segY = 6;
-    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothLen, segX, segY);
-    // Shift so x=0 is attached to the pole and cloth extends toward -X (trailing behind runners)
+    const segY = 10;
+    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, segX, segY);
+    // Shift so x=0 is attached flush to the pole and cloth trails along -X
     clothGeo.translate(-clothWidth * 0.5, 0, 0);
-    // Rotate around Y so cloth trails backward along -tangent (-X in local flagGroup)
     this.flagClothGeo = clothGeo;
     this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
 
-    const clothPivot = new THREE.Group();
-    clothPivot.position.set(0, poleLen - 0.3, 0);
-    // Cancel the 45° pole tilt so the flag cloth hangs straight down under gravity like a carried banner
-    clothPivot.rotation.x = -Math.PI * 0.23;
-    clothPivot.rotation.z = 0.06;
-    angledRig.add(clothPivot);
-
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);
-    cloth.position.set(0, -clothLen * 0.5, 0);
+    cloth.position.set(0, poleLen - clothHeight * 0.5 - 0.2, poleZ);
     cloth.castShadow = true;
-    clothPivot.add(cloth);
+    this.flagGroup.add(cloth);
 
     // Position right at the outer edge (startSample.x, currentHeight, startSample.z)
     // Local +Z = outward normal (nx, nz), local +X = forward tangent (tx, tz)
@@ -494,13 +481,15 @@ export class TrackMesh {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
-      // Distance from the pole (bx goes from 0 down to -clothWidth)
+      // Distance from the pole (bx goes from 0 down to -5.6)
       const distFromPole = Math.abs(bx);
-      const waveFactor = Math.min(1, distFromPole / 3.2);
-      const wave =
-        Math.sin(elapsed * 6.5 - distFromPole * 1.9 + by * 0.55) * 0.42 * waveFactor +
-        Math.cos(elapsed * 4.2 + by * 0.9) * 0.14 * waveFactor;
-      arr[i3 + 2] = base[i3 + 2] + wave;
+      const waveFactor = Math.min(1, distFromPole / 5.6);
+      const waveZ =
+        Math.sin(elapsed * 6.2 - distFromPole * 1.45 + by * 0.45) * 0.48 * waveFactor +
+        Math.cos(elapsed * 3.8 + by * 0.8) * 0.14 * waveFactor;
+      const flutterY = Math.sin(elapsed * 5.0 - distFromPole * 1.2) * 0.12 * waveFactor;
+      arr[i3 + 1] = by + flutterY;
+      arr[i3 + 2] = base[i3 + 2] + waveZ;
     }
     pos.needsUpdate = true;
     this.flagClothGeo.computeVertexNormals();

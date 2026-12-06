@@ -17,6 +17,7 @@ import {
   getDefaultCustomization,
   loadCustomization,
   saveCustomization,
+  unlockNextSecretColor,
   type PlayerCustomization,
 } from './customization';
 import { generateRoundObstacles } from './obstacles';
@@ -75,6 +76,8 @@ export class GameSimulation {
   private lastDeadHumanName: string | null = null;
   private lastDeadHumanColor: number | null = null;
   private botEmoteGlobalCooldown = 0.8;
+  private round0RewardedThisMatch = false;
+  public unlockedSecretColorLabel: string | null = null;
 
   constructor(loadStorage = true) {
     if (loadStorage) {
@@ -93,6 +96,9 @@ export class GameSimulation {
     if (p1) {
       p1.color = this.p1Customization.color;
       p1.accentColor = this.p1Customization.accentColor;
+      if (this.mode === 'tournament' || this.p1Customization.name !== 'Tú') {
+        p1.name = this.p1Customization.name;
+      }
     }
   }
 
@@ -148,6 +154,8 @@ export class GameSimulation {
     this.lastDeadHumanColor = null;
     this.simTime = 0;
     this.botEmoteGlobalCooldown = 1.0;
+    this.round0RewardedThisMatch = false;
+    this.unlockedSecretColorLabel = null;
 
     const cfg = getRoundConfig(startRound);
     this.wallHeight = cfg.wallHeight;
@@ -159,7 +167,7 @@ export class GameSimulation {
     this.runners = [];
     if (mode === 'tournament') {
       const total = TOURNAMENT_BOT_TOTAL;
-      this.runners.push(this.createHumanRunner(0, total, cfg.wallHeight, 'Tú'));
+      this.runners.push(this.createHumanRunner(0, total, cfg.wallHeight, this.p1Customization.name));
       for (let i = 1; i < total; i++) {
         this.runners.push(this.createBotRunner(i, i, total, cfg.wallHeight, true));
       }
@@ -167,7 +175,8 @@ export class GameSimulation {
       // Local 2-6P (+ optional bots up to 20 total)
       const total = this.localFillBots ? TOURNAMENT_BOT_TOTAL : this.localPlayerCount;
       for (let i = 0; i < this.localPlayerCount; i++) {
-        this.runners.push(this.createHumanRunner(i, total, cfg.wallHeight));
+        const override = i === 0 && this.p1Customization.name !== 'Tú' ? this.p1Customization.name : undefined;
+        this.runners.push(this.createHumanRunner(i, total, cfg.wallHeight, override));
       }
       for (let i = this.localPlayerCount; i < total; i++) {
         this.runners.push(this.createBotRunner(i, i, total, cfg.wallHeight, true));
@@ -516,6 +525,7 @@ export class GameSimulation {
     if (leadProgress >= trackLength) {
       this.recordP1Round(mapNumber);
       if (this.round >= MAX_ROUNDS) {
+        this.maybeUnlockRound0SecretColor();
         if (alive.length === 1 && aliveHumans.length === 1) {
           this.finishMatch(aliveHumans[0].name, aliveHumans[0].color, true);
         } else {
@@ -540,7 +550,11 @@ export class GameSimulation {
     this.winnerColor = winnerColor;
     this.isTie = isTie;
     this.tieNames = tieNames;
-    this.recordP1Round(getMapNumber(this.round));
+    const mapNumber = getMapNumber(this.round);
+    this.recordP1Round(mapNumber);
+    if (isVictory && mapNumber === 0) {
+      this.maybeUnlockRound0SecretColor();
+    }
 
     if (this.mode === 'tournament' && isVictory && !isTie) {
       this.highScores.tournamentWins += 1;
@@ -565,6 +579,18 @@ export class GameSimulation {
     if (mapNumber < this.highScores.bestRound) {
       this.highScores.bestRound = mapNumber;
       this.saveHighScores();
+    }
+  }
+
+  private maybeUnlockRound0SecretColor(): void {
+    if (this.round0RewardedThisMatch) return;
+    const p1 = this.runners.find((r) => !r.isBot && r.playerIndex === 0);
+    if (!p1 || p1.status === 'eliminated') return;
+
+    this.round0RewardedThisMatch = true;
+    const res = unlockNextSecretColor();
+    if (res.newlyUnlocked) {
+      this.unlockedSecretColorLabel = res.newlyUnlocked.label;
     }
   }
 
@@ -629,6 +655,7 @@ export class GameSimulation {
       tieNames: [...this.tieNames],
       humans,
       highScores: { ...this.highScores },
+      unlockedSecretColorLabel: this.unlockedSecretColorLabel,
     };
   }
 

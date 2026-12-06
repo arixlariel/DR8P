@@ -98,7 +98,7 @@ export class RunnerVisuals {
       const isP1 = !r.isBot && r.playerIndex === 0 && p1Customization !== undefined;
       const custom = isP1 ? p1Customization : undefined;
       const customKey = custom
-        ? `${custom.color}_${custom.hat}_${custom.visor}_${custom.flame}`
+        ? `${r.name}_${custom.color}_${custom.fluorescent ? 1 : 0}_${custom.hat}_${custom.visor}_${custom.flame}`
         : `${r.color}`;
 
       let entry = this.entries.get(r.id);
@@ -234,10 +234,13 @@ export class RunnerVisuals {
     const bodyColor = custom ? custom.color : r.color;
     const accentColor = custom ? custom.accentColor : r.accentColor;
 
+    const isFluorescent = Boolean(custom?.fluorescent);
     const bodyMat = new THREE.MeshStandardMaterial({
       color: bodyColor,
       roughness: 0.28,
       metalness: 0.08,
+      emissive: isFluorescent ? bodyColor : 0x000000,
+      emissiveIntensity: isFluorescent ? 0.42 : 0,
     });
     const body = new THREE.Mesh(this.bodyGeo, bodyMat);
     body.castShadow = true;
@@ -310,7 +313,12 @@ export class RunnerVisuals {
     }
 
     // Gripping hands reaching inward toward the wall (+X) and little running feet
-    const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.32 });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: accentColor,
+      roughness: 0.32,
+      emissive: isFluorescent ? accentColor : 0x000000,
+      emissiveIntensity: isFluorescent ? 0.24 : 0,
+    });
     const handTop = new THREE.Mesh(this.handGeo, accentMat);
     handTop.position.set(0.36, 0.1, 0.16);
     const handBot = new THREE.Mesh(this.handGeo, accentMat);

@@ -190,7 +190,7 @@ function animate(now: number): void {
 
   sound.updateArcadePulse(frameDt, sim.phase === 'racing', sim.round);
   ui.update(sim.getSnapshot());
-  ui.updatePreview(totalElapsed);
+  ui.updatePreview(totalElapsed, frameDt);
   sceneManager.render();
 }
 

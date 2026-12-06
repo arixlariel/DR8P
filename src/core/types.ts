@@ -186,4 +186,5 @@ export interface GameSnapshot {
     roundReached: number;
   }>;
   highScores: HighScores;
+  unlockedSecretColorLabel: string | null;
 }

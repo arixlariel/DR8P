@@ -161,4 +161,59 @@ describe('GameSimulation DR8P Mechanics', () => {
     expect(aliveBots).toBeGreaterThanOrEqual(8);
     expect(botParabolas).toBeGreaterThanOrEqual(1);
   });
+
+  it('uses customized player name and unlocks 3 secret fluorescent colors on Round 0 completions', () => {
+    const store = new Map<string, string>();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+        clear: () => {
+          store.clear();
+        },
+        key: () => null,
+        length: 0,
+      },
+    });
+
+    try {
+      const sim = new GameSimulation(false);
+      sim.setP1Customization({ ...sim.p1Customization, name: 'Arix' }, false);
+      sim.startGame('tournament', { startMapNumber: 0 });
+      expect(sim.runners.find((r) => r.id === 'p1')?.name).toBe('Arix');
+
+      const completeRound0 = () => {
+        sim.startGame('tournament', { startMapNumber: 0 });
+        for (const r of sim.runners) {
+          if (r.isBot) r.status = 'eliminated';
+        }
+        sim.phase = 'racing';
+        sim.step(1 / 60, [{ id: 'p1', hold: false }]);
+        return sim.getSnapshot().unlockedSecretColorLabel;
+      };
+
+      const first = completeRound0();
+      const second = completeRound0();
+      const third = completeRound0();
+      const fourth = completeRound0();
+
+      expect(first).toBeTruthy();
+      expect(second).toBeTruthy();
+      expect(third).toBeTruthy();
+      expect(new Set([first, second, third]).size).toBe(3);
+      expect(fourth).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
 });

@@ -25,10 +25,14 @@ function buildCharacterMeshes(custom: PlayerCustomization): {
     color: custom.color,
     roughness: 0.28,
     metalness: 0.08,
+    emissive: custom.fluorescent ? custom.color : 0x000000,
+    emissiveIntensity: custom.fluorescent ? 0.42 : 0,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: custom.accentColor,
     roughness: 0.32,
+    emissive: custom.fluorescent ? custom.accentColor : 0x000000,
+    emissiveIntensity: custom.fluorescent ? 0.24 : 0,
   });
   const visorMat = new THREE.MeshStandardMaterial({
     color: 0x16192b,
@@ -172,6 +176,8 @@ export class CharacterPreview {
   private dragYaw = 0;
   private dragging = false;
   private lastPointerX = 0;
+  private rotateLeft = false;
+  private rotateRight = false;
 
   constructor(container: HTMLElement, initialCustom: PlayerCustomization) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -210,11 +216,37 @@ export class CharacterPreview {
     dom.addEventListener('pointerup', endDrag);
     dom.addEventListener('pointercancel', endDrag);
 
+    const isEditingText = () => {
+      const active = document.activeElement;
+      return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (isEditingText()) return;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        this.rotateLeft = true;
+      } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        this.rotateRight = true;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        this.rotateLeft = false;
+      } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        this.rotateRight = false;
+      }
+    });
+    window.addEventListener('blur', () => {
+      this.rotateLeft = false;
+      this.rotateRight = false;
+      this.dragging = false;
+    });
+
     this.setCustomization(initialCustom);
   }
 
   public setCustomization(custom: PlayerCustomization): void {
-    const key = `${custom.color}_${custom.hat}_${custom.visor}_${custom.flame}`;
+    const key = `${custom.color}_${custom.fluorescent ? 1 : 0}_${custom.hat}_${custom.visor}_${custom.flame}`;
     if (key === this.customKey) return;
     this.customKey = key;
 
@@ -227,13 +259,13 @@ export class CharacterPreview {
     this.scene.add(this.charRoot);
   }
 
-  public update(elapsed: number): void {
+  public update(elapsed: number, dt = 1 / 60): void {
     if (!this.charRoot) return;
-    if (!this.dragging) {
-      this.charRoot.rotation.y = this.dragYaw + elapsed * 0.85;
-    } else {
-      this.charRoot.rotation.y = this.dragYaw + elapsed * 0.85;
+    const dir = (this.rotateRight ? 1 : 0) - (this.rotateLeft ? 1 : 0);
+    if (dir !== 0) {
+      this.dragYaw += dir * 2.6 * dt;
     }
+    this.charRoot.rotation.y = this.dragYaw;
     this.charRoot.position.y = Math.sin(elapsed * 2.4) * 0.06;
 
     if (this.flameGroup) {
@@ -281,6 +313,7 @@ export function generateOptionThumbnails(baseColor = 0x5c6b8a): CustomizationThu
   for (const h of CUSTOM_HATS) {
     hats[h.id] = renderSnapshot(
       {
+        name: 'Tú',
         color: baseColor,
         accentColor: 0xffd166,
         cssColor: '#5c6b8a',
@@ -298,6 +331,7 @@ export function generateOptionThumbnails(baseColor = 0x5c6b8a): CustomizationThu
   for (const v of CUSTOM_VISORS) {
     visors[v.id] = renderSnapshot(
       {
+        name: 'Tú',
         color: baseColor,
         accentColor: 0xffd166,
         cssColor: '#5c6b8a',
@@ -315,6 +349,7 @@ export function generateOptionThumbnails(baseColor = 0x5c6b8a): CustomizationThu
   for (const f of CUSTOM_FLAMES) {
     flames[f.id] = renderSnapshot(
       {
+        name: 'Tú',
         color: baseColor,
         accentColor: 0xffd166,
         cssColor: '#5c6b8a',
