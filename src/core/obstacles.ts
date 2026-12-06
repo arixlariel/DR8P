@@ -1,4 +1,4 @@
-import { START_S, TRACK_LENGTH, wrapS } from './track';
+import { getStartS, getTrackLength, wrapS } from './track';
 import type { ObstacleDef, ObstacleKind } from './types';
 
 function mulberry32(seed: number): () => number {
@@ -30,14 +30,17 @@ export function generateRoundObstacles(
   round: number,
   wallHeight: number,
   speed: number,
-  seed = round * 7919 + 1337
+  seed = round * 7919 + 1337,
+  mapNumber = Math.max(0, 9 - Math.max(1, round))
 ): ObstacleDef[] {
   const rng = mulberry32(seed);
   const obstacles: ObstacleDef[] = [];
+  const trackLength = getTrackLength(mapNumber);
+  const startS = getStartS(mapNumber);
 
   const safeStart = 46;
   const safeEnd = 20;
-  const usableLength = TRACK_LENGTH - safeStart - safeEnd;
+  const usableLength = Math.max(20, trackLength - safeStart - safeEnd);
   const minGap = Math.max(20, speed * 0.78);
   const maxFit = Math.floor(usableLength / minGap);
   const targetCount = Math.min(maxFit, Math.min(20, 6 + Math.floor((round - 1) * 1.45)));
@@ -49,7 +52,7 @@ export function generateRoundObstacles(
   for (let i = 0; i < targetCount; i++) {
     const jitter = (rng() - 0.5) * slotSize * 0.34;
     const progressS = safeStart + (i + 0.5) * slotSize + jitter;
-    const s = wrapS(START_S + progressS);
+    const s = wrapS(startS + progressS, trackLength);
 
     // Choose obstacle kind: mostly rhythmic moving saws & pistons, occasional static bumper in rounds 1-3
     const roll = rng();

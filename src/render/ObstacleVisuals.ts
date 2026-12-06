@@ -49,7 +49,7 @@ export class ObstacleVisuals {
     emissiveIntensity: 0.18,
   });
 
-  public rebuild(obstacles: ObstacleDef[], wallHeight: number, roundKey: string): void {
+  public rebuild(obstacles: ObstacleDef[], wallHeight: number, roundKey: string, mapNumber = 8): void {
     if (this.currentKey === roundKey) return;
     this.currentKey = roundKey;
     this.spawnProgress = 0;
@@ -60,7 +60,7 @@ export class ObstacleVisuals {
     this.entries = [];
 
     for (const obs of obstacles) {
-      const sample = sampleTrack(obs.s);
+      const sample = sampleTrack(obs.s, mapNumber);
       const root = new THREE.Group();
       root.position.set(sample.x, 0, sample.z);
       // Orient local +Z outward along normal (nx, nz), local +X along tangent

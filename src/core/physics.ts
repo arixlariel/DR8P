@@ -9,7 +9,7 @@ import {
   RUNNER_RADIUS,
 } from './constants';
 import { evaluateObstacleY } from './obstacles';
-import { signedDeltaS, wrapS } from './track';
+import { TRACK_LENGTH, signedDeltaS, wrapS } from './track';
 import type { EliminationReason, ObstacleDef, RunnerState } from './types';
 
 export interface RunnerStepResult {
@@ -27,7 +27,8 @@ export function stepRunner(
   speed: number,
   obstacles: ObstacleDef[],
   simTime: number,
-  graceTimer: number
+  graceTimer: number,
+  trackLength = TRACK_LENGTH
 ): RunnerStepResult {
   const result: RunnerStepResult = {
     grabbed: false,
@@ -48,13 +49,13 @@ export function stepRunner(
     runner.tumbleRotX += dt * 7.5;
     runner.tumbleRotZ += dt * 5.2;
     const ds = speed * runner.speedFactor * 0.45 * dt;
-    runner.s = wrapS(runner.s + ds);
+    runner.s = wrapS(runner.s + ds, trackLength);
     return result;
   }
 
-  // Advance along the figure-8 perimeter
+  // Advance along the perimeter
   const advance = speed * runner.speedFactor * dt;
-  runner.s = wrapS(runner.s + advance);
+  runner.s = wrapS(runner.s + advance, trackLength);
   runner.lapProgress += advance;
   if (runner.status === 'clinging' || runner.status === 'airborne') {
     runner.distanceTraveled += advance;
@@ -136,7 +137,7 @@ export function stepRunner(
     const rRadius = RUNNER_RADIUS * 0.82;
     for (let i = 0; i < obstacles.length; i++) {
       const obs = obstacles[i];
-      const ds = Math.abs(signedDeltaS(runner.s, obs.s));
+      const ds = Math.abs(signedDeltaS(runner.s, obs.s, trackLength));
       if (ds <= obs.halfWidthS + rRadius) {
         const obsY = evaluateObstacleY(obs, simTime);
         if (Math.abs(runner.y - obsY) <= obs.halfHeightY + rRadius) {

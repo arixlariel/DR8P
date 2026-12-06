@@ -157,6 +157,7 @@ export interface GameSnapshot {
   mode: GameMode;
   phase: GamePhase;
   round: number;
+  mapNumber: number;
   wallHeight: number;
   targetWallHeight: number;
   speed: number;
@@ -170,6 +171,8 @@ export interface GameSnapshot {
   endlessAfterWin: boolean;
   winnerName: string | null;
   winnerColor: number | null;
+  isTie: boolean;
+  tieNames: string[];
   humans: Array<{
     id: string;
     name: string;

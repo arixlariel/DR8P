@@ -353,9 +353,9 @@ export class UIManager {
 
     if (snap.phase !== this.lastPhase) {
       if (snap.phase === 'drop_in') {
-        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.round}`, 1400);
+        this.showCallout(snap.round === 1 ? '¡AGÁRRATE AL MURO!' : `RONDA ${snap.mapNumber}`, 1400);
       } else if (snap.phase === 'round_clear') {
-        this.showCallout(`¡RONDA ${snap.round} SUPERADA!`, 1350);
+        this.showCallout(`¡RONDA ${snap.mapNumber} SUPERADA!`, 1350);
       } else if (snap.phase === 'game_over') {
         if (this.endScreenTimeout !== null) {
           window.clearTimeout(this.endScreenTimeout);
@@ -370,7 +370,7 @@ export class UIManager {
 
     if (isMenu) return;
 
-    this.hudRoundVal.textContent = String(snap.round);
+    this.hudRoundVal.textContent = String(snap.mapNumber);
     this.hudDistVal.textContent = `${Math.floor(snap.totalDistance)}m`;
     this.hudLapBar.style.width = `${(snap.lapRatio * 100).toFixed(1)}%`;
 
@@ -403,29 +403,49 @@ export class UIManager {
     }
 
     if (isGameOver) {
-      const won = snap.winnerName !== null && (snap.mode === 'tournament' || snap.mode === 'local');
+      const won =
+        (snap.winnerName !== null || (snap.isTie && snap.humans.some((h) => h.alive))) &&
+        (snap.mode === 'tournament' || snap.mode === 'local');
       this.endIcon.classList.toggle('hidden', !won);
       if (won) {
         this.endIcon.innerHTML = ICON_CROWN;
       }
 
-      if (snap.mode === 'local') {
-        this.endTitle.textContent = snap.winnerName ? `¡GANA ${snap.winnerName}!` : 'EMPATE TOTAL';
-        this.endSubtitle.textContent = `Último superviviente en la Ronda ${snap.round}.`;
+      this.endTitle.classList.remove('is-drp');
+
+      if (snap.isTie) {
+        this.endTitle.textContent = '¡EMPATE!';
+        this.endSubtitle.textContent = `Empate tras la Ronda 0: ${snap.tieNames.join(', ')}.`;
         this.endSubtitle.classList.remove('hidden');
+      } else if (snap.mode === 'local') {
+        if (snap.winnerName) {
+          this.endTitle.textContent = `¡GANA ${snap.winnerName}!`;
+          this.endSubtitle.textContent = `Último superviviente en la Ronda ${snap.mapNumber}.`;
+          this.endSubtitle.classList.remove('hidden');
+        } else {
+          this.endTitle.classList.add('is-drp');
+          this.endTitle.innerHTML = `dr<span class="drp-num">${snap.mapNumber}</span>p`;
+          this.endSubtitle.classList.add('hidden');
+        }
       } else if (won) {
         this.endTitle.textContent = '¡CAMPEÓN DE DR8P!';
-        this.endSubtitle.textContent = `Superaste a los 19 bots en la Ronda ${snap.round}.`;
+        this.endSubtitle.textContent = `Superaste a los 19 bots en la Ronda ${snap.mapNumber}.`;
         this.endSubtitle.classList.remove('hidden');
       } else {
-        this.endTitle.textContent = '¡AL VACÍO!';
+        this.endTitle.classList.add('is-drp');
+        this.endTitle.innerHTML = `dr<span class="drp-num">${snap.mapNumber}</span>p`;
         this.endSubtitle.classList.add('hidden');
       }
 
-      this.endRound.textContent = String(snap.round);
+      this.endRound.textContent = String(snap.mapNumber);
       this.endDistance.textContent = `${Math.floor(snap.totalDistance)}m`;
 
-      const showEndless = snap.mode === 'tournament' && won && !snap.endlessAfterWin;
+      const showEndless =
+        snap.mode === 'tournament' &&
+        won &&
+        !snap.isTie &&
+        !snap.endlessAfterWin &&
+        snap.mapNumber > 0;
       this.btnContinueEndless.classList.toggle('hidden', !showEndless);
     }
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DROP_IN_DURATION } from '../core/constants';
-import { sampleTrack, wrapS } from '../core/track';
+import { getTrackLength, sampleTrack, wrapS } from '../core/track';
 import type { GamePhase } from '../core/types';
 
 export class CameraRig {
@@ -23,7 +23,8 @@ export class CameraRig {
     speed: number,
     dt: number,
     elapsed: number,
-    phaseTimer = 0
+    phaseTimer = 0,
+    mapNumber = 8
   ): void {
     if (phase !== this.prevPhase) {
       if (this.prevPhase === 'menu' && phase === 'drop_in') {
@@ -47,8 +48,9 @@ export class CameraRig {
       targetPos.set(Math.cos(angle) * 84, 52 + Math.sin(elapsed * 0.4) * 5, Math.sin(angle) * 74);
       targetLook.set(0, 4, 0);
     } else {
-      const sample = sampleTrack(pelotonS);
-      const aheadSample = sampleTrack(wrapS(pelotonS + 14));
+      const trackLength = getTrackLength(mapNumber);
+      const sample = sampleTrack(pelotonS, mapNumber);
+      const aheadSample = sampleTrack(wrapS(pelotonS + 14, trackLength), mapNumber);
 
       const portraitScale = camera.aspect < 1 ? 1.04 : 1;
       const racingOut = 19.5;

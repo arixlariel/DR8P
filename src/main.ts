@@ -1,5 +1,6 @@
 import './style.css';
 import { SoundEngine } from './audio/SoundEngine';
+import { getMapNumber } from './core/constants';
 import { GameSimulation } from './core/simulation';
 import { InputManager } from './input/InputManager';
 import { CameraRig } from './render/CameraRig';
@@ -126,10 +127,11 @@ function animate(now: number): void {
       sim.phase === 'drop_in' || sim.phase === 'racing'
         ? input.getInputs(sim.mode, sim.localPlayerCount)
         : [];
+    const mapNumber = getMapNumber(sim.round);
     const events = sim.step(FIXED_DT, activeInputs);
 
     if (events.length > 0) {
-      particles.emitFromEvents(events);
+      particles.emitFromEvents(events, mapNumber);
       sound.handleEvents(events);
       ui.handleEvents(events);
       for (const ev of events) {
@@ -152,17 +154,20 @@ function animate(now: number): void {
     trackMesh.setPalette(sim.paletteIndex);
   }
 
+  const mapNumber = getMapNumber(sim.round);
+  trackMesh.setMapNumber(mapNumber);
+
   const obsKey = `${sim.phase === 'menu' ? 'menu' : 'game'}_${sim.round}_${sim.obstacles.length}`;
   if (obsKey !== lastObstacleRoundKey) {
     lastObstacleRoundKey = obsKey;
-    obstacleVisuals.rebuild(sim.obstacles, sim.targetWallHeight, obsKey);
+    obstacleVisuals.rebuild(sim.obstacles, sim.targetWallHeight, obsKey, mapNumber);
   }
 
   input.setGameplayActive(sim.phase === 'drop_in' || sim.phase === 'racing');
   sceneManager.update(frameDt, totalElapsed);
-  trackMesh.update(frameDt, sim.wallHeight);
+  trackMesh.update(frameDt, sim.wallHeight, totalElapsed);
   obstacleVisuals.update(sim.simTime);
-  runnerVisuals.sync(sim.runners, totalElapsed);
+  runnerVisuals.sync(sim.runners, totalElapsed, mapNumber);
   particles.update(frameDt);
 
   const pelotonS = sim.getPelotonCenterS();
@@ -174,7 +179,8 @@ function animate(now: number): void {
     sim.speed,
     frameDt,
     totalElapsed,
-    sim.phaseTimer
+    sim.phaseTimer,
+    mapNumber
   );
 
   sound.updateArcadePulse(frameDt, sim.phase === 'racing', sim.round);

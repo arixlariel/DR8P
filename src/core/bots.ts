@@ -1,5 +1,5 @@
 import { evaluateObstacleY } from './obstacles';
-import { signedDeltaS } from './track';
+import { TRACK_LENGTH, signedDeltaS } from './track';
 import type { ObstacleDef, RunnerState } from './types';
 
 /**
@@ -18,14 +18,16 @@ export function computeBotInput(
   simTime: number,
   dt: number,
   round = 1,
-  bestRound = 1
+  bestRound = 8,
+  trackLength = TRACK_LENGTH
 ): boolean {
   if (bot.status === 'eliminated' || bot.status === 'dropping') {
     return false;
   }
 
-  // Adaptive boost: scales from 0 (bestRound <= 3) up to 1 (bestRound >= 9)
-  const adaptive = Math.min(1, Math.max(0, bestRound - 3) / 6);
+  // Adaptive boost: scales from 0 (best map >= 6) up to 1 (best map === 0)
+  const bestInternalRound = 9 - Math.max(0, Math.min(8, bestRound));
+  const adaptive = Math.min(1, Math.max(0, bestInternalRound - 3) / 6);
   const tierBoost =
     bot.aiTier === 'rookie'
       ? adaptive * 0.22
@@ -90,7 +92,7 @@ export function computeBotInput(
 
   for (let i = 0; i < obstacles.length; i++) {
     const obs = obstacles[i];
-    const ds = signedDeltaS(bot.s, obs.s);
+    const ds = signedDeltaS(bot.s, obs.s, trackLength);
     if (ds > -0.4 && ds < lookAheadDist && ds < nearestDist) {
       nearestDist = ds;
       nearestObs = obs;

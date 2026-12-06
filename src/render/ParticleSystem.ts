@@ -18,14 +18,14 @@ export class ParticleSystem {
   private particles: Particle[] = [];
   private readonly geo = new THREE.SphereGeometry(0.18, 6, 5);
 
-  public emitFromEvents(events: SimEvent[]): void {
+  public emitFromEvents(events: SimEvent[], mapNumber = 8): void {
     for (const ev of events) {
       if (ev.type === 'grab' || ev.type === 'regrab') {
-        this.spawnBurst(ev.s, ev.y, 0xffffff, ev.isHuman ? 8 : 3, 4.5);
+        this.spawnBurst(ev.s, ev.y, 0xffffff, ev.isHuman ? 8 : 3, 4.5, mapNumber);
       } else if (ev.type === 'launch') {
-        this.spawnBurst(ev.s, ev.y, 0xffe066, ev.isHuman ? 10 : 4, 6.0);
+        this.spawnBurst(ev.s, ev.y, 0xffe066, ev.isHuman ? 10 : 4, 6.0, mapNumber);
       } else if (ev.type === 'eliminated') {
-        this.spawnBurst(ev.s, ev.y, ev.color, ev.isHuman ? 18 : 7, 9.5);
+        this.spawnBurst(ev.s, ev.y, ev.color, ev.isHuman ? 18 : 7, 9.5, mapNumber);
       } else if (ev.type === 'round_clear' || ev.type === 'victory') {
         // Confetti shower at random s around peloton
         for (let i = 0; i < 24; i++) {
@@ -35,16 +35,24 @@ export class ParticleSystem {
             10 + Math.random() * 6,
             colors[i % colors.length],
             2,
-            11
+            11,
+            mapNumber
           );
         }
       }
     }
   }
 
-  public spawnBurst(s: number, y: number, color: number, count: number, speedScale: number): void {
+  public spawnBurst(
+    s: number,
+    y: number,
+    color: number,
+    count: number,
+    speedScale: number,
+    mapNumber = 8
+  ): void {
     if (this.particles.length > 220) return;
-    const sample = sampleTrack(s);
+    const sample = sampleTrack(s, mapNumber);
     const originX = sample.x + sample.nx * (RUNNER_RADIUS + 0.3);
     const originZ = sample.z + sample.nz * (RUNNER_RADIUS + 0.3);
 

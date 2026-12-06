@@ -6,13 +6,15 @@ import {
   DROP_IN_DURATION,
   EMOTES,
   LOCAL_PLAYER_PRESETS,
+  MAX_ROUNDS,
   ROUND_CLEAR_DURATION,
   TOURNAMENT_BOT_TOTAL,
+  getMapNumber,
   getRoundConfig,
 } from './constants';
 import { generateRoundObstacles } from './obstacles';
 import { stepRunner } from './physics';
-import { START_S, TRACK_LENGTH, wrapS } from './track';
+import { getStartS, getTrackLength, wrapS } from './track';
 import type {
   BotStyle,
   BotTier,
@@ -26,7 +28,8 @@ import type {
   SimEvent,
 } from './types';
 
-const STORAGE_KEY = 'dr8p_highscores_v1';
+const STORAGE_KEY = 'dr8p_highscores_v2';
+const LEGACY_V1_STORAGE_KEY = 'dr8p_highscores_v1';
 const LEGACY_STORAGE_KEY = 'eight_drop_highscores_v1';
 
 const BOT_STYLES: BotStyle[] = ['surfer', 'hopper', 'lowrider', 'weaver'];
@@ -52,10 +55,12 @@ export class GameSimulation {
   public endlessAfterWin = false;
   public winnerName: string | null = null;
   public winnerColor: number | null = null;
+  public isTie = false;
+  public tieNames: string[] = [];
 
   public highScores: HighScores = {
     tournamentWins: 0,
-    bestRound: 1,
+    bestRound: 8,
   };
 
   private events: SimEvent[] = [];
@@ -77,6 +82,8 @@ export class GameSimulation {
     this.endlessAfterWin = false;
     this.winnerName = null;
     this.winnerColor = null;
+    this.isTie = false;
+    this.tieNames = [];
 
     const cfg = getRoundConfig(1);
     this.wallHeight = cfg.wallHeight;
@@ -109,6 +116,8 @@ export class GameSimulation {
     this.endlessAfterWin = false;
     this.winnerName = null;
     this.winnerColor = null;
+    this.isTie = false;
+    this.tieNames = [];
     this.lastDeadHumanName = null;
     this.lastDeadHumanColor = null;
     this.simTime = 0;
@@ -124,7 +133,7 @@ export class GameSimulation {
     this.runners = [];
     if (mode === 'tournament') {
       const total = TOURNAMENT_BOT_TOTAL;
-      this.runners.push(this.createHumanRunner(0, total, cfg.wallHeight, 'TÚ'));
+      this.runners.push(this.createHumanRunner(0, total, cfg.wallHeight, 'Tú'));
       for (let i = 1; i < total; i++) {
         this.runners.push(this.createBotRunner(i, i, total, cfg.wallHeight, true));
       }
@@ -143,10 +152,12 @@ export class GameSimulation {
   }
 
   public continueEndless(): void {
-    if (this.phase !== 'game_over') return;
+    if (this.phase !== 'game_over' || this.round >= MAX_ROUNDS) return;
     this.endlessAfterWin = true;
     this.winnerName = null;
     this.winnerColor = null;
+    this.isTie = false;
+    this.tieNames = [];
     this.beginRoundTransition(this.round + 1);
   }
 
@@ -184,15 +195,19 @@ export class GameSimulation {
 
   private beginDropInForRound(roundNum: number): void {
     const cfg = getRoundConfig(roundNum);
+    const mapNumber = getMapNumber(roundNum);
+    const trackLength = getTrackLength(mapNumber);
+    const startS = getStartS(mapNumber);
+
     this.round = roundNum;
     this.wallHeight = cfg.wallHeight;
     this.targetWallHeight = cfg.wallHeight;
     this.speed = cfg.speed;
     this.paletteIndex = cfg.paletteIndex;
-    this.obstacles = generateRoundObstacles(roundNum, cfg.wallHeight, cfg.speed);
+    this.obstacles = generateRoundObstacles(roundNum, cfg.wallHeight, cfg.speed, undefined, mapNumber);
 
     // Record bestRound ONLY if J1 (playerIndex === 0) is still alive in this round
-    this.recordP1Round(roundNum);
+    this.recordP1Round(mapNumber);
 
     const aliveRunners = this.runners.filter((r) => r.status !== 'eliminated');
     const count = aliveRunners.length;
@@ -200,7 +215,7 @@ export class GameSimulation {
     aliveRunners.forEach((r, idx) => {
       const slotOffset = ((idx - (count - 1) * 0.5) / Math.max(1, count)) * 10.5;
       r.status = 'dropping';
-      r.s = wrapS(START_S + slotOffset);
+      r.s = wrapS(startS + slotOffset, trackLength);
       r.y = cfg.wallHeight + 17 + (idx % 4) * 1.9 + Math.random() * 1.6;
       r.vy = -8 - (idx % 3) * 1.5;
       r.outOffset = 0;
@@ -257,6 +272,9 @@ export class GameSimulation {
       inputMap.set(inputs[i].id, inputs[i].hold);
     }
 
+    const mapNumber = getMapNumber(this.round);
+    const trackLength = getTrackLength(mapNumber);
+
     if (this.phase === 'menu') {
       for (const r of this.runners) {
         const hold = computeBotInput(
@@ -267,9 +285,10 @@ export class GameSimulation {
           this.simTime,
           dt,
           1,
-          4
+          4,
+          trackLength
         );
-        stepRunner(r, hold, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
+        stepRunner(r, hold, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0, trackLength);
         if (r.status === 'eliminated' && r.elimTime > 1.8) {
           r.status = 'dropping';
           r.elimReason = null;
@@ -293,8 +312,8 @@ export class GameSimulation {
       for (const r of this.runners) {
         if (r.status !== 'eliminated') {
           const coastAdvance = this.speed * 0.52 * r.speedFactor * dt;
-          r.s = wrapS(r.s + coastAdvance);
-          r.distanceTraveled += coastAdvance;
+          r.s = wrapS(r.s + coastAdvance, trackLength);
+          r.lapProgress = trackLength;
           r.status = 'clinging';
           r.outOffset = Math.max(0, r.outOffset - 10 * dt);
           r.outVel = 0;
@@ -302,7 +321,7 @@ export class GameSimulation {
           r.y += (targetY - r.y) * Math.min(1, dt * 6.5);
           r.vy = 0;
         } else if (r.elimTime < 3.0) {
-          stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
+          stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0, trackLength);
         }
       }
 
@@ -314,8 +333,23 @@ export class GameSimulation {
 
     if (this.phase === 'game_over') {
       for (const r of this.runners) {
-        if (r.status === 'eliminated' && r.elimTime < 3.5) {
-          stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0);
+        if (r.status === 'eliminated') {
+          if (r.elimTime < 3.5) {
+            stepRunner(r, false, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0, trackLength);
+          }
+        } else if (r.isBot) {
+          const hold = computeBotInput(
+            r,
+            this.wallHeight,
+            this.speed,
+            this.obstacles,
+            this.simTime,
+            dt,
+            this.round,
+            this.highScores.bestRound,
+            trackLength
+          );
+          stepRunner(r, hold, dt, this.wallHeight, this.speed, this.obstacles, this.simTime, 0, trackLength);
         }
       }
       return this.events;
@@ -341,7 +375,8 @@ export class GameSimulation {
             this.simTime,
             dt,
             this.round,
-            this.highScores.bestRound
+            this.highScores.bestRound,
+            trackLength
           )
         : Boolean(inputMap.get(r.id));
 
@@ -353,7 +388,8 @@ export class GameSimulation {
         this.speed,
         this.obstacles,
         this.simTime,
-        this.graceTimer
+        this.graceTimer,
+        trackLength
       );
 
       if (res.grabbed) {
@@ -448,20 +484,39 @@ export class GameSimulation {
       }
     }
 
+    const mapNumber = getMapNumber(this.round);
+    const trackLength = getTrackLength(mapNumber);
     const leadProgress = Math.max(...alive.map((r) => r.lapProgress));
-    if (leadProgress >= TRACK_LENGTH) {
-      this.recordP1Round(this.round);
-      this.beginRoundTransition(this.round + 1);
+    if (leadProgress >= trackLength) {
+      this.recordP1Round(mapNumber);
+      if (this.round >= MAX_ROUNDS) {
+        if (alive.length === 1 && aliveHumans.length === 1) {
+          this.finishMatch(aliveHumans[0].name, aliveHumans[0].color, true);
+        } else {
+          const tieNames = alive.map((r) => r.name);
+          this.finishMatch(null, aliveHumans[0]?.color ?? null, aliveHumans.length > 0, true, tieNames);
+        }
+      } else {
+        this.beginRoundTransition(this.round + 1);
+      }
     }
   }
 
-  private finishMatch(winnerName: string | null, winnerColor: number | null, isVictory: boolean): void {
+  private finishMatch(
+    winnerName: string | null,
+    winnerColor: number | null,
+    isVictory: boolean,
+    isTie = false,
+    tieNames: string[] = []
+  ): void {
     this.phase = 'game_over';
     this.winnerName = winnerName;
     this.winnerColor = winnerColor;
-    this.recordP1Round(this.round);
+    this.isTie = isTie;
+    this.tieNames = tieNames;
+    this.recordP1Round(getMapNumber(this.round));
 
-    if (this.mode === 'tournament' && isVictory) {
+    if (this.mode === 'tournament' && isVictory && !isTie) {
       this.highScores.tournamentWins += 1;
       this.saveHighScores();
     }
@@ -474,39 +529,49 @@ export class GameSimulation {
   }
 
   /**
-   * Updates `bestRound` only if J1 (playerIndex === 0) is currently alive (or just finished this round).
+   * Updates `bestRound` (map number 8 down to 0) only if J1 (playerIndex === 0) is currently alive.
    * In Local multiplayer, J2-J6 continuing after J1 dies does NOT advance `bestRound`.
    */
-  private recordP1Round(roundNum: number): void {
+  private recordP1Round(mapNumber: number): void {
     const p1 = this.runners.find((r) => !r.isBot && r.playerIndex === 0);
     if (!p1 || p1.status === 'eliminated') return;
 
-    if (roundNum > this.highScores.bestRound) {
-      this.highScores.bestRound = roundNum;
+    if (mapNumber < this.highScores.bestRound) {
+      this.highScores.bestRound = mapNumber;
       this.saveHighScores();
     }
   }
 
   public getSnapshot(): GameSnapshot {
+    const mapNumber = getMapNumber(this.round);
+    const trackLength = getTrackLength(mapNumber);
     const alive = this.runners.filter((r) => r.status !== 'eliminated');
-    const leadProgress = alive.length > 0 ? Math.max(...alive.map((r) => r.lapProgress)) : 0;
-    const lapRatio = Math.max(0, Math.min(1, leadProgress / TRACK_LENGTH));
-
-    const humans = this.runners
-      .filter((r) => !r.isBot)
-      .map((r) => ({
-        id: r.id,
-        name: r.name,
-        playerIndex: r.playerIndex,
-        keyLabel: r.keyLabel,
-        cssColor: LOCAL_PLAYER_PRESETS[r.playerIndex]?.cssColor ?? '#ffffff',
-        alive: r.status !== 'eliminated',
-        status: r.status,
-        elimReason: r.elimReason,
-        roundReached: this.round,
-      }));
-
+    const aliveHumans = alive.filter((r) => !r.isBot);
     const humansList = this.runners.filter((r) => !r.isBot);
+
+    let lapRatio = 0;
+    if (this.phase === 'round_clear') {
+      lapRatio = 1;
+    } else if (this.phase === 'game_over' && aliveHumans.length === 0 && humansList.length > 0) {
+      const bestHumanProgress = Math.max(...humansList.map((h) => h.lapProgress));
+      lapRatio = Math.max(0, Math.min(1, bestHumanProgress / trackLength));
+    } else {
+      const leadProgress = alive.length > 0 ? Math.max(...alive.map((r) => r.lapProgress)) : 0;
+      lapRatio = Math.max(0, Math.min(1, leadProgress / trackLength));
+    }
+
+    const humans = humansList.map((r) => ({
+      id: r.id,
+      name: r.name,
+      playerIndex: r.playerIndex,
+      keyLabel: r.keyLabel,
+      cssColor: LOCAL_PLAYER_PRESETS[r.playerIndex]?.cssColor ?? '#ffffff',
+      alive: r.status !== 'eliminated',
+      status: r.status,
+      elimReason: r.elimReason,
+      roundReached: mapNumber,
+    }));
+
     const totalDistance =
       humansList.length > 0
         ? Math.max(...humansList.map((h) => h.distanceTraveled))
@@ -516,6 +581,7 @@ export class GameSimulation {
       mode: this.mode,
       phase: this.phase,
       round: this.round,
+      mapNumber,
       wallHeight: this.wallHeight,
       targetWallHeight: this.targetWallHeight,
       speed: this.speed,
@@ -529,12 +595,17 @@ export class GameSimulation {
       endlessAfterWin: this.endlessAfterWin,
       winnerName: this.winnerName,
       winnerColor: this.winnerColor,
+      isTie: this.isTie,
+      tieNames: [...this.tieNames],
       humans,
       highScores: { ...this.highScores },
     };
   }
 
   public getPelotonCenterS(): number {
+    const mapNumber = getMapNumber(this.round);
+    const trackLength = getTrackLength(mapNumber);
+    const startS = getStartS(mapNumber);
     const aliveHumans = this.runners.filter((r) => !r.isBot && r.status !== 'eliminated');
     const group =
       aliveHumans.length > 0
@@ -542,14 +613,14 @@ export class GameSimulation {
         : this.runners.filter((r) => r.status !== 'eliminated');
 
     if (group.length === 0) {
-      return this.runners[0]?.s ?? START_S;
+      return this.runners[0]?.s ?? startS;
     }
 
     let sumProgress = 0;
     for (const r of group) {
       sumProgress += r.lapProgress;
     }
-    return wrapS(START_S + sumProgress / group.length);
+    return wrapS(startS + sumProgress / group.length, trackLength);
   }
 
   private createHumanRunner(
@@ -571,7 +642,7 @@ export class GameSimulation {
       status: 'dropping',
       elimReason: null,
       elimTime: 0,
-      s: wrapS(START_S + slotOffset),
+      s: wrapS(getStartS(8) + slotOffset, getTrackLength(8)),
       y: wallHeight + 18,
       vy: -8,
       outOffset: 0,
@@ -641,7 +712,7 @@ export class GameSimulation {
       status: startDropping ? 'dropping' : 'clinging',
       elimReason: null,
       elimTime: 0,
-      s: wrapS(START_S + slotOffset + (isMenu ? (idx - 8) * 1.4 : 0)),
+      s: wrapS(getStartS(8) + slotOffset + (isMenu ? (idx - 8) * 1.4 : 0), getTrackLength(8)),
       y: startDropping ? wallHeight + 18 + (idx % 5) * 1.4 : wallHeight * (0.35 + (idx % 5) * 0.1),
       vy: startDropping ? -8 : 0,
       outOffset: 0,
@@ -675,14 +746,24 @@ export class GameSimulation {
   private loadHighScores(): HighScores {
     try {
       if (typeof localStorage === 'undefined') {
-        return { tournamentWins: 0, bestRound: 1 };
+        return { tournamentWins: 0, bestRound: 8 };
       }
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<HighScores>;
         return {
           tournamentWins: Number(parsed.tournamentWins) || 0,
-          bestRound: Math.max(1, Number(parsed.bestRound) || 1),
+          bestRound: Math.max(0, Math.min(8, Number(parsed.bestRound ?? 8))),
+        };
+      }
+      // Migrate from v1 key if present (where 1 was start and higher was better)
+      const v1Raw = localStorage.getItem(LEGACY_V1_STORAGE_KEY);
+      if (v1Raw) {
+        const v1 = JSON.parse(v1Raw) as Partial<HighScores>;
+        const oldBest = Math.max(1, Number(v1.bestRound) || 1);
+        return {
+          tournamentWins: Number(v1.tournamentWins) || 0,
+          bestRound: Math.max(0, Math.min(8, 9 - oldBest)),
         };
       }
       // Migrate from legacy key if present
@@ -693,18 +774,19 @@ export class GameSimulation {
           bestSurvivalRound?: number;
           bestTournamentRound?: number;
         };
+        const oldBest = Math.max(
+          1,
+          Number(legacy.bestSurvivalRound) || 1,
+          Number(legacy.bestTournamentRound) || 1
+        );
         return {
           tournamentWins: Number(legacy.tournamentWins) || 0,
-          bestRound: Math.max(
-            1,
-            Number(legacy.bestSurvivalRound) || 1,
-            Number(legacy.bestTournamentRound) || 1
-          ),
+          bestRound: Math.max(0, Math.min(8, 9 - oldBest)),
         };
       }
-      return { tournamentWins: 0, bestRound: 1 };
+      return { tournamentWins: 0, bestRound: 8 };
     } catch {
-      return { tournamentWins: 0, bestRound: 1 };
+      return { tournamentWins: 0, bestRound: 8 };
     }
   }
 

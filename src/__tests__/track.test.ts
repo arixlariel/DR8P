@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BOUNDARY_1, BOUNDARY_2, BOUNDARY_3, TRACK_LENGTH, sampleTrack, signedDeltaS } from '../core/track';
+import {
+  BOUNDARY_1,
+  BOUNDARY_2,
+  BOUNDARY_3,
+  TRACK_LENGTH,
+  getTrackLength,
+  sampleTrack,
+  signedDeltaS,
+} from '../core/track';
 
 describe('Analytical Figure-8 Track', () => {
   it('closes cleanly at s = 0 and s = TRACK_LENGTH', () => {
@@ -49,5 +57,29 @@ describe('Analytical Figure-8 Track', () => {
   it('computes shortest signedDeltaS across wrap-around', () => {
     expect(signedDeltaS(TRACK_LENGTH - 5, 5)).toBeCloseTo(10, 5);
     expect(signedDeltaS(5, TRACK_LENGTH - 5)).toBeCloseTo(-10, 5);
+  });
+
+  it('produces valid closed loops with unit orthogonal tangents/normals for maps 0..8', () => {
+    for (let mapNumber = 0; mapNumber <= 8; mapNumber++) {
+      const len = getTrackLength(mapNumber);
+      expect(len).toBeGreaterThan(150);
+
+      const start = sampleTrack(0, mapNumber);
+      const end = sampleTrack(len - 1e-4, mapNumber);
+      expect(start.x).toBeCloseTo(end.x, 1);
+      expect(start.z).toBeCloseTo(end.z, 1);
+
+      for (let i = 0; i < 60; i++) {
+        const s = (i / 60) * len;
+        const sample = sampleTrack(s, mapNumber);
+        const nLen = Math.hypot(sample.nx, sample.nz);
+        const tLen = Math.hypot(sample.tx, sample.tz);
+        const dot = sample.nx * sample.tx + sample.nz * sample.tz;
+
+        expect(nLen).toBeCloseTo(1, 4);
+        expect(tLen).toBeCloseTo(1, 4);
+        expect(dot).toBeCloseTo(0, 4);
+      }
+    }
   });
 });

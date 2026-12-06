@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../core/simulation';
-import { TRACK_LENGTH } from '../core/track';
+import { TRACK_LENGTH, getTrackLength } from '../core/track';
 
 describe('GameSimulation DR8P Mechanics', () => {
-  it('tracks bestRound for J1 across modes and ignores J2-J6 in Local when J1 is eliminated', () => {
+  it('tracks bestRound as decreasing map number (8 -> 0) for J1 and ignores J2-J6 in Local when J1 is eliminated', () => {
     const sim = new GameSimulation(false);
     sim.startGame('local', { localPlayerCount: 2, localFillBots: false });
-    expect(sim.highScores.bestRound).toBe(1);
+    expect(sim.highScores.bestRound).toBe(8);
 
     const p1 = sim.runners.find((r) => r.id === 'p1')!;
     const p2 = sim.runners.find((r) => r.id === 'p2')!;
+    expect(p1.name).toBe('J1');
 
-    // Eliminate J1 in Round 1 while J2 survives and finishes the lap
+    // Eliminate J1 in Round 1 (map 8) while J2 survives and finishes the lap
     p1.status = 'eliminated';
     p2.status = 'clinging';
     p2.y = 6;
@@ -25,35 +26,15 @@ describe('GameSimulation DR8P Mechanics', () => {
 
     expect(sim.phase).toBe('game_over');
     expect(sim.winnerName).toBe('J2');
-    expect(sim.highScores.bestRound).toBe(1);
+    expect(sim.highScores.bestRound).toBe(8);
   });
 
-  it('advances bestRound when J1 stays alive into Round 2', () => {
+  it('decreases mapNumber to 7 in Round 2 and stops adding distance during round_clear', () => {
     const sim = new GameSimulation(false);
     sim.startGame('tournament');
     const p1 = sim.runners.find((r) => r.id === 'p1')!;
-    p1.status = 'clinging';
-    p1.y = 6;
-    p1.lapProgress = TRACK_LENGTH + 1;
-
-    sim.step(1 / 120, [{ id: 'p1', hold: false }]);
-    expect(sim.phase).toBe('round_clear');
-
-    // Step through round_clear transition into Round 2 drop_in
-    for (let i = 0; i < 200; i++) {
-      sim.step(1 / 60, [{ id: 'p1', hold: true }]);
-      if (sim.round === 2) break;
-    }
-
-    expect(sim.round).toBe(2);
-    expect(sim.highScores.bestRound).toBe(2);
-    expect(sim.getSnapshot().totalDistance).toBeGreaterThan(0);
-  });
-
-  it('accumulates totalDistance across multiple rounds without resetting', () => {
-    const sim = new GameSimulation(false);
-    sim.startGame('tournament');
-    const p1 = sim.runners.find((r) => r.id === 'p1')!;
+    expect(p1.name).toBe('Tú');
+    expect(sim.getSnapshot().mapNumber).toBe(8);
 
     p1.status = 'clinging';
     p1.y = 6;
@@ -61,13 +42,71 @@ describe('GameSimulation DR8P Mechanics', () => {
     p1.lapProgress = TRACK_LENGTH + 1;
 
     sim.step(1 / 120, [{ id: 'p1', hold: false }]);
+    expect(sim.phase).toBe('round_clear');
+    const distAtFinish = sim.getSnapshot().totalDistance;
+
+    // Step through round_clear: distance must not increase after crossing finish line
+    for (let i = 0; i < 30; i++) {
+      sim.step(1 / 60, [{ id: 'p1', hold: false }]);
+    }
+    expect(sim.getSnapshot().totalDistance).toBe(distAtFinish);
+    expect(sim.getSnapshot().lapRatio).toBe(1);
+
+    // Step into Round 2 drop_in
     for (let i = 0; i < 200; i++) {
       sim.step(1 / 60, [{ id: 'p1', hold: true }]);
       if (sim.round === 2) break;
     }
 
     expect(sim.round).toBe(2);
-    expect(sim.getSnapshot().totalDistance).toBeGreaterThan(250);
+    expect(sim.getSnapshot().mapNumber).toBe(7);
+    expect(sim.highScores.bestRound).toBe(7);
+  });
+
+  it('keeps bots advancing in tournament mode after the human dies', () => {
+    const sim = new GameSimulation(false);
+    sim.startGame('tournament');
+    const p1 = sim.runners.find((r) => r.id === 'p1')!;
+    const bot = sim.runners.find((r) => r.isBot)!;
+
+    p1.status = 'eliminated';
+    bot.status = 'clinging';
+    bot.y = 6;
+    const initialBotS = bot.s;
+
+    sim.step(1 / 120, [{ id: 'p1', hold: false }]);
+    expect(sim.phase).toBe('game_over');
+
+    for (let i = 0; i < 30; i++) {
+      sim.step(1 / 60, [{ id: 'p1', hold: false }]);
+    }
+    expect(bot.s).not.toBe(initialBotS);
+  });
+
+  it('ends the match in a tie when multiple players finish Round 0', () => {
+    const sim = new GameSimulation(false);
+    sim.startGame('local', { localPlayerCount: 2, localFillBots: false });
+    sim.round = 9; // mapNumber = 0
+
+    const p1 = sim.runners.find((r) => r.id === 'p1')!;
+    const p2 = sim.runners.find((r) => r.id === 'p2')!;
+    p1.status = 'clinging';
+    p1.y = 6;
+    p1.lapProgress = getTrackLength(0) + 1;
+    p2.status = 'clinging';
+    p2.y = 6;
+    p2.lapProgress = getTrackLength(0) - 5;
+
+    sim.step(1 / 120, [
+      { id: 'p1', hold: false },
+      { id: 'p2', hold: false },
+    ]);
+
+    const snap = sim.getSnapshot();
+    expect(snap.phase).toBe('game_over');
+    expect(snap.mapNumber).toBe(0);
+    expect(snap.isTie).toBe(true);
+    expect(snap.tieNames).toEqual(['J1', 'J2']);
   });
 
   it('emits emote events and enforces per-runner cooldown', () => {

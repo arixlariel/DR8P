@@ -60,7 +60,7 @@ export class RunnerVisuals {
     metalness: 0.65,
   });
 
-  public sync(runners: RunnerState[], elapsed: number): void {
+  public sync(runners: RunnerState[], elapsed: number, mapNumber = 8): void {
     const activeIds = new Set<string>();
     let leadId = '';
     let maxProgress = -Infinity;
@@ -96,7 +96,7 @@ export class RunnerVisuals {
       }
       entry.root.visible = true;
 
-      const sample = sampleTrack(r.s);
+      const sample = sampleTrack(r.s, mapNumber);
       const radialDist = RUNNER_RADIUS + r.outOffset + r.lateralJitter * 0.22;
       entry.root.position.set(
         sample.x + sample.nx * radialDist,

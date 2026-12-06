@@ -122,9 +122,15 @@ body {
   gap: 1px;
 }
 
-.hud-dist,
+.hud-dist {
+  min-width: 168px;
+  width: auto;
+  flex-shrink: 0;
+}
+
 .hud-players {
-  width: 164px;
+  min-width: 198px;
+  width: auto;
   flex-shrink: 0;
 }
 
@@ -1000,6 +1006,21 @@ kbd {
   font-weight: 700;
 }
 
+.end-title.is-drp {
+  font-size: clamp(2.8rem, 7vw, 3.8rem);
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 5px 0 #ff4d6d,
+    0 9px 0 #c9184a,
+    0 15px 24px rgba(0, 0, 0, 0.42);
+}
+
+.end-title.is-drp .drp-num {
+  color: #ffd166;
+}
+
 .end-subtitle {
   margin: -4px 0 16px;
   color: var(--text-muted);
@@ -1043,9 +1064,16 @@ kbd {
   .hud-brand {
     display: none;
   }
-  .hud-dist,
+  .hud-dist {
+    min-width: 138px;
+    width: auto;
+  }
   .hud-players {
-    width: 132px;
+    min-width: 168px;
+    width: auto;
+  }
+  .hud-value {
+    font-size: 1.08rem;
   }
   .hud-pill {
     padding: 6px 11px;
