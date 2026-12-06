@@ -8,7 +8,12 @@ import {
   type PlayerCustomization,
   type VisorKind,
 } from '../core/customization';
-import { buildCharacter } from './CharacterBuilder';
+import {
+  buildCharacter,
+  createBlinkState,
+  updateCharacterBlink,
+  type BlinkState,
+} from './CharacterBuilder';
 
 export interface CustomizationThumbnails {
   hats: Record<HatKind, string>;
@@ -35,35 +40,51 @@ export class CharacterPreview {
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 30);
   private readonly renderer: THREE.WebGLRenderer;
   private charRoot: THREE.Group | null = null;
+  private bodyGroup: THREE.Group | null = null;
+  private faceRig: THREE.Group | null = null;
+  private armL: THREE.Group | null = null;
+  private armR: THREE.Group | null = null;
   private flameGroup: THREE.Group | null = null;
+  private blinkTargets: THREE.Object3D[] = [];
   private accentSpinners: THREE.Object3D[] = [];
+  private readonly blinkState: BlinkState = createBlinkState(0.42);
+
   private customKey = '';
+  private hasInitialized = false;
   private dragYaw = 0;
   private dragging = false;
   private lastPointerX = 0;
   private rotateLeft = false;
   private rotateRight = false;
 
+  // Subtle mouse tracking state
+  private pointerNormX = 0;
+  private pointerNormY = 0;
+  private lookYaw = 0;
+  private lookPitch = 0;
+
+  // Customization-change celebration hop state
+  private hopTimer = 0;
+  private readonly hopDuration = 0.44;
+
   constructor(container: HTMLElement, initialCustom: PlayerCustomization) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(196, 196);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.04;
     container.appendChild(this.renderer.domElement);
 
-    this.camera.position.set(0, 0.32, 3.25);
-    this.camera.lookAt(0, 0.14, 0);
+    this.camera.position.set(0, 0.3, 3.35);
+    this.camera.lookAt(0, 0.12, 0);
 
-    // Warm/cool studio 3-point lighting for soft sculpted PEAK look
-    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x94a3b8, 1.12);
-    const key = new THREE.DirectionalLight(0xfff5e0, 1.5);
-    key.position.set(2.6, 4.2, 3.6);
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.65);
-    fill.position.set(-2.8, 1.4, 2.2);
-    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.85);
-    rim.position.set(-2.5, 2.6, -3.0);
-    this.scene.add(hemi, key, fill, rim);
+    // Clean PEAK cel-shading studio lighting: strong warm key + soft ambient hemi
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xc7d2fe, 0.92);
+    const key = new THREE.DirectionalLight(0xfff8eb, 1.55);
+    key.position.set(2.4, 4.0, 3.8);
+    const rim = new THREE.DirectionalLight(0xbae6fd, 0.55);
+    rim.position.set(-2.6, 2.2, -2.6);
+    this.scene.add(hemi, key, rim);
 
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
@@ -83,6 +104,18 @@ export class CharacterPreview {
     };
     dom.addEventListener('pointerup', endDrag);
     dom.addEventListener('pointercancel', endDrag);
+
+    // Subtle cursor look-at tracking across the window
+    window.addEventListener('pointermove', (e) => {
+      const rect = dom.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.45;
+      const nx = (e.clientX - cx) / Math.max(240, window.innerWidth * 0.4);
+      const ny = (e.clientY - cy) / Math.max(200, window.innerHeight * 0.4);
+      this.pointerNormX = Math.max(-1, Math.min(1, nx));
+      this.pointerNormY = Math.max(-1, Math.min(1, ny));
+    });
 
     const isEditingText = () => {
       const active = document.activeElement;
@@ -108,9 +141,12 @@ export class CharacterPreview {
       this.rotateLeft = false;
       this.rotateRight = false;
       this.dragging = false;
+      this.pointerNormX = 0;
+      this.pointerNormY = 0;
     });
 
     this.setCustomization(initialCustom);
+    this.hasInitialized = true;
   }
 
   public setCustomization(custom: PlayerCustomization): void {
@@ -123,19 +159,87 @@ export class CharacterPreview {
     }
     const built = buildCharacter(custom, { mode: 'preview', castShadow: false });
     this.charRoot = built.root;
+    this.bodyGroup = built.bodyGroup;
+    this.faceRig = built.faceRig;
+    this.armL = built.armL;
+    this.armR = built.armR;
     this.flameGroup = built.flameGroup;
+    this.blinkTargets = built.blinkTargets;
     this.accentSpinners = built.accentSpinners;
     this.scene.add(this.charRoot);
+
+    if (this.hasInitialized) {
+      this.hopTimer = this.hopDuration;
+    }
   }
 
   public update(elapsed: number, dt = 1 / 60): void {
-    if (!this.charRoot) return;
+    if (!this.charRoot || !this.bodyGroup) return;
+    const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+
+    // Manual A/D/Arrow rotation (NO auto-spin!)
     const dir = (this.rotateRight ? 1 : 0) - (this.rotateLeft ? 1 : 0);
     if (dir !== 0) {
-      this.dragYaw += dir * 2.6 * dt;
+      this.dragYaw += dir * 2.6 * clampedDt;
     }
     this.charRoot.rotation.y = this.dragYaw;
-    this.charRoot.position.y = Math.sin(elapsed * 2.4) * 0.05;
+
+    // Alive idle breathing + subtle bob
+    const breath = Math.sin(elapsed * 2.8);
+    let sy = 1 + breath * 0.028;
+    let sxz = 1 - breath * 0.016;
+    let hopY = 0;
+
+    // Juicy customization-change celebration hop with launch/apex/landing squash & stretch
+    if (this.hopTimer > 0) {
+      this.hopTimer = Math.max(0, this.hopTimer - clampedDt);
+      const t = 1 - this.hopTimer / this.hopDuration;
+      hopY = Math.sin(t * Math.PI) * 0.22;
+
+      let hopSy = 1;
+      if (t < 0.16) {
+        // Quick anticipation squash
+        hopSy = 1 - Math.sin((t / 0.16) * Math.PI) * 0.16;
+      } else if (t < 0.72) {
+        // Joyful airborne stretch
+        const u = (t - 0.16) / 0.56;
+        hopSy = 1 + Math.sin(u * Math.PI) * 0.14;
+      } else {
+        // Soft landing squash & rebound
+        const u = (t - 0.72) / 0.28;
+        hopSy = 1 - Math.sin(u * Math.PI) * 0.13;
+      }
+      const hopSxz = 1 / Math.sqrt(Math.max(0.65, hopSy));
+      sy *= hopSy;
+      sxz *= hopSxz;
+    }
+
+    this.charRoot.position.y = Math.sin(elapsed * 2.4) * 0.035 + hopY;
+    this.bodyGroup.scale.set(sxz, sy, sxz);
+
+    // Subtle idle arm breathing sway
+    if (this.armR && this.armL) {
+      const hopLift = hopY * 1.4;
+      this.armR.rotation.z = 0.42 + breath * 0.055 + hopLift;
+      this.armL.rotation.z = -0.42 - breath * 0.055 - hopLift;
+    }
+
+    // Subtle mouse tracking + charming idle head tilt sway
+    const facingForward = !this.dragging && Math.cos(this.dragYaw) > 0.2;
+    const targetYaw = facingForward ? this.pointerNormX * 0.22 : 0;
+    const targetPitch = facingForward ? this.pointerNormY * 0.12 : 0;
+    const lookBlend = 1 - Math.exp(-clampedDt * 8);
+    this.lookYaw += (targetYaw - this.lookYaw) * lookBlend;
+    this.lookPitch += (targetPitch - this.lookPitch) * lookBlend;
+
+    if (this.faceRig) {
+      this.faceRig.rotation.y = this.lookYaw;
+      this.faceRig.rotation.x = this.lookPitch;
+      this.faceRig.rotation.z = Math.sin(elapsed * 1.9) * 0.045 - this.lookYaw * 0.14;
+    }
+
+    // Automatic blinking
+    updateCharacterBlink(this.blinkTargets, this.blinkState, clampedDt);
 
     if (this.flameGroup) {
       const flicker = 0.85 + Math.sin(elapsed * 32) * 0.22;
@@ -143,7 +247,7 @@ export class CharacterPreview {
     }
 
     for (const spinner of this.accentSpinners) {
-      spinner.rotation.z += dt * 1.4;
+      spinner.rotation.z += clampedDt * 1.4;
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -156,14 +260,14 @@ export function generateOptionThumbnails(baseColor = 0x6b7c9c): CustomizationThu
   renderer.setSize(size, size);
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
-  const hemi = new THREE.HemisphereLight(0xfffaf0, 0x94a3b8, 1.2);
-  const key = new THREE.DirectionalLight(0xfff6e0, 1.65);
-  key.position.set(2.5, 4.0, 3.5);
-  const rim = new THREE.DirectionalLight(0x7dd3fc, 0.8);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xc7d2fe, 0.96);
+  const key = new THREE.DirectionalLight(0xfff8eb, 1.6);
+  key.position.set(2.4, 4.0, 3.8);
+  const rim = new THREE.DirectionalLight(0xbae6fd, 0.55);
   rim.position.set(-2.5, 2.2, -2.5);
   scene.add(hemi, key, rim);
 
@@ -184,7 +288,6 @@ export function generateOptionThumbnails(baseColor = 0x6b7c9c): CustomizationThu
     return url;
   };
 
-  // Neutral studio mannequin base so each hat, visor, and thruster pops cleanly
   const mannequinBase = {
     name: 'Tú',
     color: baseColor,
@@ -204,8 +307,8 @@ export function generateOptionThumbnails(baseColor = 0x6b7c9c): CustomizationThu
         visor: 'classic',
         flame: 'fire',
       },
-      [0.24, 0.72, 2.25],
-      [0, 0.62, 0],
+      [0.24, 0.78, 2.35],
+      [0, 0.65, 0],
       0.36
     );
   }
@@ -219,8 +322,8 @@ export function generateOptionThumbnails(baseColor = 0x6b7c9c): CustomizationThu
         visor: v.id,
         flame: 'fire',
       },
-      [0.06, 0.36, 1.56],
-      [0, 0.33, 0.22],
+      [0.06, 0.38, 1.65],
+      [0, 0.36, 0.24],
       0.22
     );
   }

@@ -6,16 +6,24 @@ import {
 } from '../core/customization';
 import { sampleTrack } from '../core/track';
 import type { RunnerState } from '../core/types';
-import { buildCharacter } from './CharacterBuilder';
+import {
+  buildCharacter,
+  createBlinkState,
+  updateCharacterBlink,
+  type BlinkState,
+} from './CharacterBuilder';
 
 interface RunnerMeshEntry {
   root: THREE.Group;
   bodyGroup: THREE.Group;
-  handTop: THREE.Group;
-  handBot: THREE.Group;
-  footL: THREE.Group;
-  footR: THREE.Group;
+  faceRig: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
   flameGroup: THREE.Group;
+  blinkTargets: THREE.Object3D[];
+  blinkState: BlinkState;
   accentSpinners: THREE.Object3D[];
   crownGroup: THREE.Group;
   badgeSprite: THREE.Sprite | null;
@@ -125,8 +133,10 @@ export class RunnerVisuals {
 
       if (r.status === 'eliminated') {
         entry.bodyGroup.rotation.set(r.tumbleRotX, 0, r.tumbleRotZ);
-        entry.footL.position.set(0.08, -0.56, 0.13);
-        entry.footR.position.set(0.08, -0.56, -0.13);
+        entry.armR.rotation.set(-0.8, 0, 1.6);
+        entry.armL.rotation.set(0.7, 0, -1.5);
+        entry.legL.rotation.set(0.65, 0, -0.35);
+        entry.legR.rotation.set(-0.55, 0, 0.35);
       } else if (r.status === 'airborne' || r.status === 'dropping') {
         const targetPitch =
           r.status === 'airborne' ? Math.max(-0.38, Math.min(0.38, -r.vy * 0.025)) : 0.12;
@@ -134,44 +144,37 @@ export class RunnerVisuals {
         entry.bodyGroup.rotation.x += (targetPitch - entry.bodyGroup.rotation.x) * rotBlend;
         entry.bodyGroup.rotation.z += (targetRoll - entry.bodyGroup.rotation.z) * rotBlend;
 
-        entry.footL.position.x += (0.04 - entry.footL.position.x) * limbBlend;
-        entry.footL.position.y += (-0.52 - entry.footL.position.y) * limbBlend;
-        entry.footL.position.z += (0.14 - entry.footL.position.z) * limbBlend;
+        // Airborne tucked legs & reaching arms
+        entry.legL.rotation.x += (-0.42 - entry.legL.rotation.x) * limbBlend;
+        entry.legL.rotation.z += (-0.12 - entry.legL.rotation.z) * limbBlend;
+        entry.legR.rotation.x += (0.28 - entry.legR.rotation.x) * limbBlend;
+        entry.legR.rotation.z += (0.12 - entry.legR.rotation.z) * limbBlend;
 
-        entry.footR.position.x += (0.04 - entry.footR.position.x) * limbBlend;
-        entry.footR.position.y += (-0.52 - entry.footR.position.y) * limbBlend;
-        entry.footR.position.z += (-0.14 - entry.footR.position.z) * limbBlend;
-
-        entry.handTop.position.x += (0.34 - entry.handTop.position.x) * limbBlend;
-        entry.handTop.position.y += (0.12 - entry.handTop.position.y) * limbBlend;
-        entry.handTop.position.z += (0.16 - entry.handTop.position.z) * limbBlend;
-
-        entry.handBot.position.x += (0.34 - entry.handBot.position.x) * limbBlend;
-        entry.handBot.position.y += (-0.1 - entry.handBot.position.y) * limbBlend;
-        entry.handBot.position.z += (-0.1 - entry.handBot.position.z) * limbBlend;
+        entry.armR.rotation.x += (-0.75 - entry.armR.rotation.x) * limbBlend;
+        entry.armR.rotation.z += (1.35 - entry.armR.rotation.z) * limbBlend;
+        entry.armL.rotation.x += (0.45 - entry.armL.rotation.x) * limbBlend;
+        entry.armL.rotation.z += (1.15 - entry.armL.rotation.z) * limbBlend;
       } else {
         const climbTilt = r.holdingInput ? -0.15 : 0.11;
         const wiggle = Math.sin(elapsed * 16 + r.s * 0.3) * 0.045;
         entry.bodyGroup.rotation.x += (climbTilt - entry.bodyGroup.rotation.x) * rotBlend;
         entry.bodyGroup.rotation.z += (wiggle - entry.bodyGroup.rotation.z) * rotBlend;
 
+        // Energetic climbing stride on hip & shoulder pivots
         const stride = Math.sin(elapsed * 22 + r.s * 0.45);
-        entry.footL.position.x += (0.12 - entry.footL.position.x) * limbBlend;
-        entry.footL.position.y += (-0.57 + Math.max(0, stride) * 0.09 - entry.footL.position.y) * limbBlend;
-        entry.footL.position.z += (0.13 + stride * 0.08 - entry.footL.position.z) * limbBlend;
+        entry.legL.rotation.x += (stride * 0.62 - entry.legL.rotation.x) * limbBlend;
+        entry.legL.rotation.z += (0 - entry.legL.rotation.z) * limbBlend;
+        entry.legR.rotation.x += (-stride * 0.62 - entry.legR.rotation.x) * limbBlend;
+        entry.legR.rotation.z += (0 - entry.legR.rotation.z) * limbBlend;
 
-        entry.footR.position.x += (0.12 - entry.footR.position.x) * limbBlend;
-        entry.footR.position.y += (-0.57 + Math.max(0, -stride) * 0.09 - entry.footR.position.y) * limbBlend;
-        entry.footR.position.z += (-0.13 - stride * 0.08 - entry.footR.position.z) * limbBlend;
-
-        entry.handTop.position.x += (0.36 - entry.handTop.position.x) * limbBlend;
-        entry.handTop.position.y += (0.08 + stride * 0.06 - entry.handTop.position.y) * limbBlend;
-        entry.handTop.position.z += (0.16 - entry.handTop.position.z) * limbBlend;
-
-        entry.handBot.position.x += (0.36 - entry.handBot.position.x) * limbBlend;
-        entry.handBot.position.y += (-0.14 - stride * 0.06 - entry.handBot.position.y) * limbBlend;
-        entry.handBot.position.z += (-0.1 - entry.handBot.position.z) * limbBlend;
+        entry.armR.rotation.x += (-0.45 - stride * 0.38 - entry.armR.rotation.x) * limbBlend;
+        entry.armR.rotation.z += (1.12 - entry.armR.rotation.z) * limbBlend;
+        entry.armL.rotation.x += (0.32 + stride * 0.38 - entry.armL.rotation.x) * limbBlend;
+        entry.armL.rotation.z += (1.02 - entry.armL.rotation.z) * limbBlend;
       }
+
+      // Automatic blinking during race
+      updateCharacterBlink(entry.blinkTargets, entry.blinkState, dt);
 
       // Jetpack flame visibility
       const thrusting = r.holdingInput && r.status === 'clinging';
@@ -239,7 +242,7 @@ export class RunnerVisuals {
 
     // 5-point golden leader crown
     const crownGroup = new THREE.Group();
-    crownGroup.position.set(0, 0.84, 0);
+    crownGroup.position.set(0, 0.88, 0);
     crownGroup.visible = false;
     const band = new THREE.Mesh(this.crownBandGeo, this.crownMat);
     crownGroup.add(band);
@@ -254,7 +257,7 @@ export class RunnerVisuals {
     let badgeSprite: THREE.Sprite | null = null;
     if (!r.isBot) {
       badgeSprite = this.createBadgeSprite(r.name, resolvedCustom.color);
-      badgeSprite.position.set(0, 1.54, 0);
+      badgeSprite.position.set(0, 1.56, 0);
       built.root.add(badgeSprite);
     }
 
@@ -271,11 +274,14 @@ export class RunnerVisuals {
     return {
       root: built.root,
       bodyGroup: built.bodyGroup,
-      handTop: built.handTop,
-      handBot: built.handBot,
-      footL: built.footL,
-      footR: built.footR,
+      faceRig: built.faceRig,
+      armL: built.armL,
+      armR: built.armR,
+      legL: built.legL,
+      legR: built.legR,
       flameGroup: built.flameGroup,
+      blinkTargets: built.blinkTargets,
+      blinkState: createBlinkState(r.playerIndex + r.s * 0.17),
       accentSpinners: built.accentSpinners,
       crownGroup,
       badgeSprite,
