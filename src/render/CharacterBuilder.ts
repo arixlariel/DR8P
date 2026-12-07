@@ -676,35 +676,90 @@ function createBodySkinTexture(
     }
 
     case 'bandana': {
-      // Bold dark bandana high across forehead (cleanly above eyes!) + explorer torso sash & belt
+      // Bold dark bandana high across forehead with crisp centered '0' + rich detailed explorer bandolier & belt!
       ctx.fillStyle = patCss;
       ctx.fillRect(0, 78, w, 38);
       ctx.fillStyle = '#fff7ed';
       ctx.fillRect(0, 74, w, 5);
       ctx.fillRect(0, 115, w, 5);
-      // Crisp chevron emblem on forehead bandana
+      // Crisp centered "0" on the forehead bandana
       ctx.strokeStyle = '#fff7ed';
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
-      ctx.moveTo(238, 104);
-      ctx.lineTo(256, 88);
-      ctx.lineTo(274, 104);
+      ctx.ellipse(256, 97, 8.5, 11.5, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Torso explorer belt & diagonal sash
-      ctx.fillStyle = patCss;
+      // Rich textured diagonal explorer sash/bandolier across the torso
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(182, 274);
+      ctx.lineTo(234, 274);
+      ctx.lineTo(324, 404);
+      ctx.lineTo(272, 404);
+      ctx.closePath();
+      ctx.fillStyle = '#1b2030';
+      ctx.fill();
+
+      // Inner leather highlight stripe
+      ctx.beginPath();
+      ctx.moveTo(192, 274);
+      ctx.lineTo(224, 274);
+      ctx.lineTo(314, 404);
+      ctx.lineTo(282, 404);
+      ctx.closePath();
+      ctx.fillStyle = '#2c344a';
+      ctx.fill();
+
+      // Warm golden stitched border trim along both edges of the sash
+      ctx.strokeStyle = '#fcd34d';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(189, 276);
+      ctx.lineTo(277, 402);
+      ctx.moveTo(227, 276);
+      ctx.lineTo(317, 402);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Metallic golden chest clasp/buckle on the bandolier
+      ctx.save();
+      ctx.translate(254, 340);
+      ctx.rotate(-0.6);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-18, -22, 36, 44);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(-14, -18, 28, 36);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-14, -3, 28, 6);
+      ctx.restore();
+
+      // Detailed explorer belt with warm stitched trim, belt loops & golden center buckle
+      ctx.fillStyle = '#1b2030';
       ctx.fillRect(0, 396, w, 40);
       ctx.fillStyle = '#fff7ed';
-      ctx.fillRect(0, 391, w, 5);
-      ctx.fillRect(0, 436, w, 5);
-      ctx.fillStyle = patCss;
+      ctx.fillRect(0, 392, w, 4);
+      ctx.fillRect(0, 436, w, 4);
+      ctx.strokeStyle = '#fcd34d';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.moveTo(190, 282);
-      ctx.lineTo(230, 282);
-      ctx.lineTo(316, 396);
-      ctx.lineTo(276, 396);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(0, 403);
+      ctx.lineTo(w, 403);
+      ctx.moveTo(0, 429);
+      ctx.lineTo(w, 429);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Golden belt buckle at front center
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(238, 400, 36, 32);
+      ctx.fillStyle = '#1b2030';
+      ctx.fillRect(245, 406, 22, 20);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(253, 406, 6, 20);
       break;
     }
 
@@ -751,7 +806,57 @@ function createBodySkinTexture(
     }
 
     case 'neon_circuit': {
-      // Flúor: crisp glowing cyan circuit traces on crown, temples, and torso (clean face!)
+      // Flúor: rich cyber-neon chest core, armored side tech plates, belt cells & glowing cyan circuits (clean face!)
+      // Armored dark-plum side tech plates & lower cyber belt for high contrast
+      ctx.fillStyle = '#3b0764';
+      ctx.fillRect(0, 438, w, 34);
+      ctx.beginPath();
+      ctx.roundRect(128, 336, 48, 86, 10);
+      ctx.roundRect(336, 336, 48, 86, 10);
+      ctx.fill();
+
+      // Glowing cyan hex chest core emblem at front center (256, 376)
+      const drawHex = (cx: number, cy: number, r: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+      drawHex(256, 376, 42);
+      ctx.fillStyle = '#3b0764';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = patCss;
+      ctx.stroke();
+
+      drawHex(256, 376, 24);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.fillStyle = patCss;
+      ctx.beginPath();
+      ctx.arc(256, 376, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(256, 376, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing cyan energy cells along the cyber waist belt
+      for (let x = 26; x < w; x += 48) {
+        ctx.fillStyle = patCss;
+        ctx.fillRect(x, 447, 24, 14);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 4, 451, 16, 6);
+      }
+
+      // Crisp glowing cyan circuit traces on crown, temples, and chest conduits
       ctx.strokeStyle = patCss;
       ctx.fillStyle = patCss;
       ctx.lineWidth = 5.5;
@@ -761,9 +866,10 @@ function createBodySkinTexture(
         [[18, 120], [92, 120], [124, 152], [164, 152]],
         [[494, 120], [420, 120], [388, 152], [348, 152]],
         [[198, 72], [230, 96], [282, 96], [314, 72]],
-        [[30, 345], [118, 345], [152, 378], [216, 378]],
-        [[482, 345], [394, 345], [360, 378], [296, 378]],
-        [[186, 438], [228, 412], [284, 412], [326, 438]],
+        [[30, 345], [118, 345], [152, 376], [214, 376]],
+        [[482, 345], [394, 345], [360, 376], [298, 376]],
+        [[186, 316], [228, 332], [284, 332], [326, 316]],
+        [[256, 418], [256, 444]],
       ];
       for (const pts of paths) {
         ctx.beginPath();
@@ -774,11 +880,11 @@ function createBodySkinTexture(
         ctx.stroke();
         const end = pts[pts.length - 1];
         ctx.beginPath();
-        ctx.arc(end[0], end[1], 7.5, 0, Math.PI * 2);
+        ctx.arc(end[0], end[1], 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(end[0], end[1], 3.2, 0, Math.PI * 2);
+        ctx.arc(end[0], end[1], 3, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = patCss;
       }
@@ -1391,17 +1497,17 @@ function buildStyleNose(
     }
 
     case 'bandana': {
-      // Bandana: chiseled/angular adventurer ski-slope nose bridge with crisp outline
+      // Bandana: pointier, further-protruding chiseled adventurer ski-slope nose with crisp outline
       const g = new THREE.Group();
-      g.position.set(0, -0.028, 0.382);
+      g.position.set(0, -0.028, 0.402);
 
-      const bridgeGeo = new THREE.ConeGeometry(0.04, 0.092, 4);
+      const bridgeGeo = new THREE.ConeGeometry(0.038, 0.128, 4);
       const bridge = new THREE.Mesh(bridgeGeo, noseMat);
-      bridge.rotation.x = Math.PI * 0.22;
+      bridge.rotation.x = Math.PI * 0.38;
       bridge.rotation.y = Math.PI * 0.25;
-      bridge.scale.set(0.92, 1.0, 0.92);
+      bridge.scale.set(0.86, 1.0, 0.86);
       g.add(bridge);
-      addOutlineMesh(g, bridgeGeo, 1.08, 1.08, 1.08, [0, 0, 0], [Math.PI * 0.22, Math.PI * 0.25, 0]);
+      addOutlineMesh(g, bridgeGeo, 1.02, 1.06, 1.02, [0, 0, 0], [Math.PI * 0.38, Math.PI * 0.25, 0]);
 
       parent.add(g);
       break;
@@ -1458,27 +1564,36 @@ function buildStyleNose(
     }
 
     case 'neon_circuit': {
-      // Flúor: sleek small faceted neon-gem/cyber prism nose with subtle glowing cyan rim
+      // Flúor: pointier, further-protruding faceted cyber-prism nose with glowing cyan rim & crystal tip
       const g = new THREE.Group();
-      g.position.set(0, -0.032, 0.388);
+      g.position.set(0, -0.03, 0.402);
 
-      const gemGeo = new THREE.OctahedronGeometry(0.04, 0);
+      const gemGeo = new THREE.ConeGeometry(0.036, 0.122, 4);
       const gemMat = makeToonMat({
         color: noseColor,
         emissive: isFluorescent ? 0xff00aa : 0x000000,
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.4,
       });
       const gem = new THREE.Mesh(gemGeo, gemMat);
-      gem.scale.set(0.88, 1.18, 0.76);
+      gem.rotation.x = Math.PI * 0.42;
+      gem.rotation.y = Math.PI * 0.25;
+      gem.scale.set(0.86, 1.0, 0.86);
       g.add(gem);
+      addOutlineMesh(g, gemGeo, 1.02, 1.06, 1.02, [0, 0, 0], [Math.PI * 0.42, Math.PI * 0.25, 0]);
 
       const cyanRim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.034, 0.006, 6, 4),
+        new THREE.TorusGeometry(0.032, 0.006, 6, 4),
         new THREE.MeshBasicMaterial({ color: 0x00f5ff })
       );
-      cyanRim.scale.set(0.9, 1.15, 0.7);
-      cyanRim.position.z = 0.006;
+      cyanRim.position.set(0, 0.002, -0.012);
       g.add(cyanRim);
+
+      const tip = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.014, 0),
+        new THREE.MeshBasicMaterial({ color: 0x00f5ff })
+      );
+      tip.position.set(0, -0.014, 0.056);
+      g.add(tip);
 
       parent.add(g);
       break;
@@ -1763,14 +1878,32 @@ function buildEyebrows(
       arc.rotation.z = Math.PI * 0.11;
       parent.add(arc);
     } else if (pattern === 'polka') {
-      // Menta: asymmetric bouncy mischievous brows
-      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.066, 6, 10), browMat);
-      brow.position.set(side * 0.146, side === -1 ? 0.156 : 0.122, 0.34);
-      brow.rotation.y = side * 0.26;
-      brow.rotation.z = Math.PI / 2 - side * (side === -1 ? 0.26 : -0.14);
-      parent.add(brow);
+      // Menta: striped & fluffy tufted cat eyebrows (alternating dark-navy & bright-mint furry tufts!)
+      const darkFur = new THREE.MeshBasicMaterial({ color: 0x0b2545 });
+      const mintFur = makeToonMat({ color: 0xb5fff4 });
+      const browG = new THREE.Group();
+      browG.position.set(side * 0.146, side === -1 ? 0.156 : 0.126, 0.34);
+      browG.rotation.y = side * 0.26;
+      browG.rotation.z = -side * (side === -1 ? 0.22 : -0.1);
+
+      const tufts: Array<[number, number, number, boolean]> = [
+        [-0.026, -0.004, 0.22, true],
+        [-0.008, 0.006, 0.06, false],
+        [0.01, 0.004, -0.08, true],
+        [0.028, -0.004, -0.24, false],
+      ];
+      for (const [tx, ty, rz, isDark] of tufts) {
+        const tuft = new THREE.Mesh(
+          new THREE.ConeGeometry(0.013, 0.042, 6),
+          isDark ? darkFur : mintFur
+        );
+        tuft.position.set(tx, ty, isDark ? 0.002 : -0.001);
+        tuft.rotation.z = rz;
+        browG.add(tuft);
+      }
+      parent.add(browG);
     } else if (pattern === 'stripes') {
-      // Abejita: bold dark angled cheeky brows
+      // Beer: bold dark angled cheeky brows
       const darkMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
       const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.072, 6, 10), darkMat);
       brow.position.set(side * 0.146, side === 1 ? 0.138 : 0.124, 0.342);
@@ -1778,12 +1911,29 @@ function buildEyebrows(
       brow.rotation.z = Math.PI / 2 + side * (side === 1 ? 0.08 : 0.22);
       parent.add(brow);
     } else if (pattern === 'spots') {
-      // Pitufo: thick puffy friendly brows
-      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.072, 8, 12), browMat);
-      brow.position.set(side * 0.148, 0.146, 0.338);
-      brow.rotation.y = side * 0.26;
-      brow.rotation.z = Math.PI / 2 - side * 0.16;
-      parent.add(brow);
+      // Pitufo: thick puffy friendly brows with a cool diagonal eyebrow slit/notch ("raya en la ceja") on one brow!
+      if (side === 1) {
+        const browG = new THREE.Group();
+        browG.position.set(side * 0.148, 0.146, 0.338);
+        browG.rotation.y = side * 0.26;
+        browG.rotation.z = -side * 0.16;
+
+        // Inner longer puffy segment + outer shorter segment separated by a crisp slit gap!
+        const innerSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.036, 8, 12), browMat);
+        innerSeg.rotation.z = Math.PI / 2;
+        innerSeg.position.set(-0.02, 0, 0);
+        const outerSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.016, 8, 12), browMat);
+        outerSeg.rotation.z = Math.PI / 2;
+        outerSeg.position.set(0.034, 0, 0);
+        browG.add(innerSeg, outerSeg);
+        parent.add(browG);
+      } else {
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.072, 8, 12), browMat);
+        brow.position.set(side * 0.148, 0.146, 0.338);
+        brow.rotation.y = side * 0.26;
+        brow.rotation.z = Math.PI / 2 - side * 0.16;
+        parent.add(brow);
+      }
     } else if (pattern === 'bandana') {
       // Bandana: thick furrowed ninja brows
       const ninjaMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
@@ -1800,15 +1950,15 @@ function buildEyebrows(
       brow.rotation.z = Math.PI / 2 - side * 0.24;
       parent.add(brow);
     } else if (pattern === 'panda') {
-      // Panda: chunky, cheerful, high-contrast warm cream/ivory rounded eyebrows with thin dark outline above the black patches!
-      const creamMat = makeToonMat({ color: 0xf8fafc });
+      // Panda: warm caramel/bamboo-amber rounded eyebrows with thin dark outline — crisp and readable on white forehead!
+      const amberMat = makeToonMat({ color: 0xc0843d });
       const browGeo = new THREE.CapsuleGeometry(0.019, 0.06, 8, 12);
       const browG = new THREE.Group();
       browG.position.set(side * 0.148, 0.16, 0.336);
       browG.rotation.y = side * 0.26;
       browG.rotation.z = Math.PI / 2 - side * 0.16;
 
-      const brow = new THREE.Mesh(browGeo, creamMat);
+      const brow = new THREE.Mesh(browGeo, amberMat);
       browG.add(brow);
       addOutlineMesh(browG, browGeo, 1.24, 1.12, 1.24);
       parent.add(browG);
@@ -1913,42 +2063,44 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
   }
 
   if (mouthStyle === 'tooth_smirk') {
-    // Beer: cheeky smirk with a crafted beveled rounded-trapezoid ivory tooth framed in thin dark ink!
-    const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 10, 22, Math.PI * 0.82), inkMat);
+    // Beer: cheeky smirk with crafted beveled ivory tooth matching the EXACT curve & tangent of the mouth arc!
+    const R = 0.066;
+    const cx = 0.008;
+    const cy = -0.072;
+    const smirk = new THREE.Mesh(new THREE.TorusGeometry(R, 0.014, 10, 24, Math.PI * 0.82), inkMat);
     smirk.rotation.z = Math.PI + Math.PI * 0.14;
-    smirk.position.set(0.008, -0.072, 0.372);
+    smirk.position.set(cx, cy, 0.372);
     parent.add(smirk);
 
-    // Subtle dark corner recess behind the tucked tooth
-    const recess = new THREE.Mesh(
-      new THREE.CircleGeometry(0.026, 14),
-      new THREE.MeshBasicMaterial({ color: 0x261224 })
-    );
-    recess.scale.set(1.2, 0.78, 1);
-    recess.position.set(0.032, -0.122, 0.376);
-    parent.add(recess);
+    // Exact point & tangent along the mouth arc at angle a = 1.62 * PI
+    const a = Math.PI * 1.62;
+    const nx = Math.cos(a);
+    const ny = Math.sin(a);
+    const tangentZ = a + Math.PI * 0.5; // exact tangent rotation along the lip curve!
+    const px = cx + (R + 0.005) * nx;
+    const py = cy + (R + 0.005) * ny;
 
-    // Sculpted rounded-trapezoid PEAK cartoon tooth
+    // Sculpted curved-top rounded-trapezoid tooth whose upper edge hugs radius R seamlessly
     const toothShape = new THREE.Shape();
-    toothShape.moveTo(-0.017, 0.015);
-    toothShape.lineTo(0.017, 0.015);
-    toothShape.quadraticCurveTo(0.019, 0.0, 0.013, -0.015);
-    toothShape.quadraticCurveTo(0.0, -0.021, -0.013, -0.015);
-    toothShape.quadraticCurveTo(-0.019, 0.0, -0.017, 0.015);
+    toothShape.moveTo(-0.018, 0.014);
+    toothShape.quadraticCurveTo(0.0, 0.01, 0.018, 0.014); // concave upper curve matching lip arc
+    toothShape.quadraticCurveTo(0.019, -0.002, 0.012, -0.016);
+    toothShape.quadraticCurveTo(0.0, -0.022, -0.012, -0.016);
+    toothShape.quadraticCurveTo(-0.019, -0.002, -0.018, 0.014);
 
     const toothGeo = new THREE.ExtrudeGeometry(toothShape, {
-      depth: 0.01,
+      depth: 0.009,
       bevelEnabled: true,
-      bevelThickness: 0.0045,
-      bevelSize: 0.0035,
+      bevelThickness: 0.004,
+      bevelSize: 0.003,
       bevelSegments: 3,
     });
     toothGeo.center();
 
     const toothMat = makeToonMat({ color: 0xfffbeb });
     const toothGroup = new THREE.Group();
-    toothGroup.position.set(0.032, -0.128, 0.382);
-    toothGroup.rotation.z = 0.16;
+    toothGroup.position.set(px, py, 0.377);
+    toothGroup.rotation.z = tangentZ;
 
     const tooth = new THREE.Mesh(toothGeo, toothMat);
     toothGroup.add(tooth);
@@ -1960,29 +2112,31 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
 
   if (mouthStyle === 'big_open' || mouthStyle === 'happy_wide' || mouthStyle === 'energetic_open') {
     const r = mouthStyle === 'happy_wide' ? 0.074 : 0.066;
+    const mouthY = -0.082;
     const cavity = new THREE.Mesh(
-      new THREE.CircleGeometry(r, 22, Math.PI, Math.PI),
+      new THREE.CircleGeometry(r, 24, Math.PI, Math.PI),
       new THREE.MeshBasicMaterial({ color: 0x2a1426, side: THREE.DoubleSide })
     );
-    cavity.position.set(0, -0.082, 0.378);
+    cavity.position.set(0, mouthY, 0.378);
     parent.add(cavity);
 
     const tongue = new THREE.Mesh(
       new THREE.CircleGeometry(r * 0.56, 16, Math.PI, Math.PI),
       new THREE.MeshBasicMaterial({ color: 0xff5c8a, side: THREE.DoubleSide })
     );
-    tongue.position.set(0, -0.082 - r * 0.32, 0.382);
+    tongue.position.set(0, mouthY - r * 0.32, 0.382);
     parent.add(tongue);
 
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.013, 10, 22, Math.PI), inkMat);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 10, 24, Math.PI), inkMat);
     lip.rotation.z = Math.PI;
-    lip.position.set(0, -0.082, 0.376);
+    lip.position.set(0, mouthY, 0.376);
     parent.add(lip);
 
-    // Top lip bar for crisp cartoon D-smile
-    const topBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, r * 1.85, 6, 8), inkMat);
+    // Flush straight horizontal top bar matching exact 2*r span (ZERO corner step on Lima!)
+    const barSpan = mouthStyle === 'big_open' ? r * 1.85 : r * 2.0;
+    const topBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, barSpan, 6, 10), inkMat);
     topBar.rotation.z = Math.PI / 2;
-    topBar.position.set(0, -0.082, 0.378);
+    topBar.position.set(0, mouthY, 0.378);
     parent.add(topBar);
     return;
   }

@@ -338,7 +338,7 @@ export class UIManager {
     if (secretColors.length > 0) {
       const secretRow = document.createElement('div');
       secretRow.className = 'custom-swatches-secret';
-      secretRow.setAttribute('aria-label', 'Estilos secretos desbloqueados');
+      secretRow.setAttribute('aria-label', 'Skins secretas desbloqueadas');
       appendSwatches(secretRow, secretColors);
       this.customColorsEl.appendChild(secretRow);
     }

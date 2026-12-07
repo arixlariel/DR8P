@@ -216,11 +216,11 @@ describe('GameSimulation DR8P Mechanics', () => {
       const fifth = completeRound0();
       const sixth = completeRound0();
 
-      expect(first).toBe('Estilo Flúor');
-      expect(second).toBe('Estilo Eléctrico');
-      expect(third).toBe('Estilo Tóxico');
+      expect(first).toBe('Skin Flúor');
+      expect(second).toBe('Skin Eléctrico');
+      expect(third).toBe('Skin Tóxico');
       expect(new Set([first, second, third]).size).toBe(3);
-      expect(fourth).toBe('Accesorio Cyborg');
+      expect(fourth).toBe('Gafas Cyborg');
       expect(fifth).toBe('Propulsor Plasma');
       expect(sixth).toBeNull();
     } finally {
@@ -242,6 +242,7 @@ describe('GameSimulation DR8P Mechanics', () => {
     }
 
     expect(CUSTOM_VISORS.some((v) => v.id === 'classic' && v.label === 'Ninguno')).toBe(true);
+    expect(CUSTOM_VISORS.some((v) => v.id === 'shades' && v.label === 'Surfero')).toBe(true);
     expect(CUSTOM_VISORS.some((v) => v.id === 'monocle' && v.label === 'Monóculo')).toBe(true);
     expect(CUSTOM_VISORS.some((v) => (v.id as string) === 'star')).toBe(false);
 

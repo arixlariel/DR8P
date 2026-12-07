@@ -62,7 +62,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
     patternCssColor: '#fff5e4',
     noseColor: 0xb5173e,
     swatchCss:
-      'radial-gradient(circle 2.3px at 30% 46%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2px at 43% 58%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2.3px at 57% 58%, #fff5e4 95%, transparent 100%), radial-gradient(circle 2px at 70% 46%, #fff5e4 95%, transparent 100%), radial-gradient(circle 1.8px at 50% 40%, #fff5e4 95%, transparent 100%), #ff4d6d',
+      'radial-gradient(circle 1.7px at 26% 36%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.5px at 34% 43%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.7px at 74% 36%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.5px at 66% 43%, #ffe6d5 95%, transparent 100%), radial-gradient(ellipse 68% 52% at 50% 94%, #fff1e6 94%, transparent 100%), #ff4d6d',
   },
   {
     label: 'Vitíligo',
@@ -86,7 +86,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
     patternCssColor: '#0b2545',
     noseColor: 0x065f46,
     swatchCss:
-      'radial-gradient(circle 3.4px at 26% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 74% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 50% 54%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 28% 80%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 72% 80%, #0b2545 94%, transparent 100%), #06d6a0',
+      'radial-gradient(circle 3.6px at 25% 24%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.6px at 75% 24%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.6px at 50% 50%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.6px at 25% 76%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.6px at 75% 76%, #0b2545 94%, transparent 100%), #06d6a0',
   },
   {
     label: 'Beer',
@@ -98,7 +98,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
     patternCssColor: '#1e293b',
     noseColor: 0xb45309,
     swatchCss:
-      'repeating-linear-gradient(-35deg, #f5b700 0px, #f5b700 4.5px, #1e293b 4.5px, #1e293b 8.5px)',
+      'repeating-linear-gradient(180deg, #ffd166 0px, #ffd166 5.5px, #1e293b 5.5px, #1e293b 10px)',
   },
   {
     label: 'Pitufo',
@@ -146,7 +146,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
     patternCssColor: '#18181b',
     noseColor: 0x18181b,
     swatchCss:
-      'radial-gradient(circle 4.4px at 31% 42%, #18181b 94%, transparent 100%), radial-gradient(circle 4.4px at 69% 42%, #18181b 94%, transparent 100%), linear-gradient(180deg, transparent 0%, transparent 72%, #18181b 72%, #18181b 100%), #f8f9fa',
+      'radial-gradient(circle 4.8px at 18% 18%, #18181b 94%, transparent 100%), radial-gradient(circle 4.8px at 82% 18%, #18181b 94%, transparent 100%), radial-gradient(ellipse 4.2px 3.4px at 33% 44%, #18181b 94%, transparent 100%), radial-gradient(ellipse 4.2px 3.4px at 67% 44%, #18181b 94%, transparent 100%), linear-gradient(180deg, transparent 0%, transparent 66%, #18181b 66%, #18181b 86%, transparent 86%, transparent 100%), #f8f9fa',
   },
 ];
 
@@ -205,7 +205,7 @@ export const CUSTOM_HATS: Array<{ id: HatKind; label: string }> = [
 export const CUSTOM_VISORS: Array<{ id: VisorKind; label: string }> = [
   { id: 'classic', label: 'Ninguno' },
   { id: 'cyclops', label: 'Cíclope' },
-  { id: 'shades', label: 'Gafas' },
+  { id: 'shades', label: 'Surfero' },
   { id: 'monocle', label: 'Monóculo' },
 ];
 
@@ -272,10 +272,10 @@ export function unlockNextRound0Reward(): { count: number; newlyUnlockedLabel: s
     // Ignore storage errors
   }
   if (next <= SECRET_FLUORESCENT_COLORS.length) {
-    return { count: next, newlyUnlockedLabel: `Estilo ${SECRET_FLUORESCENT_COLORS[next - 1].label}` };
+    return { count: next, newlyUnlockedLabel: `Skin ${SECRET_FLUORESCENT_COLORS[next - 1].label}` };
   }
   if (next === 4) {
-    return { count: next, newlyUnlockedLabel: `Accesorio ${SECRET_VISORS[0].label}` };
+    return { count: next, newlyUnlockedLabel: `Gafas ${SECRET_VISORS[0].label}` };
   }
   return { count: next, newlyUnlockedLabel: `Propulsor ${SECRET_FLAMES[0].label}` };
 }

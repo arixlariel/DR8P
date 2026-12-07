@@ -704,8 +704,8 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  width: min(920px, 100%);
+  gap: 20px;
+  width: min(1020px, 100%);
   max-height: 100%;
 }
 
@@ -729,11 +729,11 @@ kbd {
 }
 
 .customize-side-card {
-  width: min(390px, 100%);
-  padding: 16px 18px 18px;
+  width: min(468px, 100%);
+  padding: 14px 20px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   text-align: left;
 }
 
@@ -1381,8 +1381,8 @@ kbd {
 
 .customize-preview-host {
   position: relative;
-  width: 204px;
-  height: 204px;
+  width: 188px;
+  height: 188px;
   margin: 0 auto 2px;
   border-radius: 24px;
   background:
@@ -1418,8 +1418,8 @@ kbd {
 
 .custom-thumb-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 7px;
 }
 
 .custom-thumb-btn {
@@ -1427,13 +1427,14 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 5px 4px 6px;
-  border-radius: 13px;
+  min-height: 82px;
+  gap: 4px;
+  padding: 6px 5px 7px;
+  border-radius: 14px;
   border: 1.5px solid rgba(255, 255, 255, 0.26);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(46, 60, 112, 0.52));
   color: #f3f7ff;
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   box-shadow:
@@ -1493,8 +1494,8 @@ kbd {
 }
 
 .custom-thumb-img {
-  width: 46px;
-  height: 46px;
+  width: 54px;
+  height: 54px;
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.32));
@@ -1519,7 +1520,7 @@ kbd {
 .custom-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .custom-label-row {
@@ -1553,9 +1554,10 @@ kbd {
 }
 
 .custom-pills {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
 }
 
@@ -1563,14 +1565,18 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .custom-swatches-secret {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px 5px 8px;
+  justify-content: center;
+  align-self: center;
+  margin: 2px auto 0;
+  gap: 10px;
+  padding: 5px 14px;
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(155, 93, 229, 0.24), rgba(0, 240, 255, 0.15));
   border: 1px solid rgba(0, 245, 212, 0.42);
@@ -1580,8 +1586,8 @@ kbd {
 }
 
 .custom-swatch {
-  width: 29px;
-  height: 29px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.44);

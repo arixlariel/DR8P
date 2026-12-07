@@ -31,8 +31,9 @@ export class TrackMesh {
   private bodyMesh!: THREE.Mesh;
   private topRimMesh!: THREE.Mesh;
   private bottomTrimMesh!: THREE.Mesh;
-  private flagClothGeo: THREE.PlaneGeometry | null = null;
+  private flagClothGeo: THREE.BufferGeometry | null = null;
   private flagBasePositions: Float32Array | null = null;
+  private flagPinWeights: Float32Array | null = null;
 
   private currentMapNumber = -1;
   private currentHeight = 12;
@@ -167,6 +168,7 @@ export class TrackMesh {
     }
     this.flagClothGeo = null;
     this.flagBasePositions = null;
+    this.flagPinWeights = null;
   }
 
   private buildCakeBody(mapNumber: number): void {
@@ -452,23 +454,71 @@ export class TrackMesh {
     finial.position.set(0, poleLen, 0);
     angledRig.add(finial);
 
-    // Checkered finish flag mounted directly on the exact same axis as the 45° flagpole
-    const clothWidth = 6.2;
-    const clothHeight = 3.4;
-    const segX = 24;
-    const segY = 12;
-    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, segX, segY);
-    // Pin hoist edge at x=0 along the pole (y from 0 down to -clothHeight), trailing along -X
-    clothGeo.translate(-clothWidth * 0.5, -clothHeight * 0.5, 0);
+    // Natural gravity-draped finish flag sewn directly along the upper 45° flagpole,
+    // hanging straight DOWN (-Y) in the EXACT same vertical plane (x = 0) as the flagpole!
+    const poleStart = 3.0;
+    const poleEnd = poleLen - 0.35;
+    const clothDrop = 4.4;
+    const segU = 24;
+    const segV = 14;
+    const vertCount = (segU + 1) * (segV + 1);
+
+    const positions = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
+    const pinWeights = new Float32Array(vertCount);
+    const indices: number[] = [];
+
+    const cos45 = Math.cos(Math.PI * 0.25);
+    const sin45 = Math.sin(Math.PI * 0.25);
+
+    let vi = 0;
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV; // 0 = top edge sewn to the 45° pole, 1 = free bottom edge
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU; // 0 = lower attachment on pole, 1 = near pole finial
+        const s = poleStart + u * (poleEnd - poleStart);
+        const yTop = s * cos45;
+        const zTop = s * sin45;
+        const y = yTop - v * clothDrop;
+        const z = zTop;
+
+        positions[vi * 3] = 0;
+        positions[vi * 3 + 1] = y;
+        positions[vi * 3 + 2] = z;
+
+        // World-proportional planar UVs matching 256×128 (2:1) checker texture -> crisp un-stretched square checkers!
+        uvs[vi * 2] = z / (clothDrop * 2);
+        uvs[vi * 2 + 1] = y / clothDrop;
+
+        pinWeights[vi] = v;
+        vi++;
+      }
+    }
+
+    const rowStride = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * rowStride + iu;
+        const b = a + 1;
+        const c = a + rowStride;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const clothGeo = new THREE.BufferGeometry();
+    clothGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    clothGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    clothGeo.setIndex(indices);
     clothGeo.computeVertexNormals();
 
     this.flagClothGeo = clothGeo;
-    this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
+    this.flagBasePositions = new Float32Array(positions);
+    this.flagPinWeights = pinWeights;
 
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);
-    cloth.position.set(0, poleLen - 0.28, 0);
     cloth.castShadow = true;
-    angledRig.add(cloth);
+    this.flagGroup.add(cloth);
 
     // Position right at the outer edge (startSample.x, currentHeight, startSample.z)
     // Local +Z = outward normal (nx, nz), local +X = forward tangent (tx, tz)
@@ -477,27 +527,30 @@ export class TrackMesh {
   }
 
   private animateFlag(elapsed: number): void {
-    if (!this.flagClothGeo || !this.flagBasePositions) return;
+    if (!this.flagClothGeo || !this.flagBasePositions || !this.flagPinWeights) return;
     const pos = this.flagClothGeo.attributes.position as THREE.BufferAttribute;
     const arr = pos.array as Float32Array;
     const base = this.flagBasePositions;
+    const weights = this.flagPinWeights;
     const count = pos.count;
-    const clothWidth = 6.2;
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
-      const bx = base[i3];
       const by = base[i3 + 1];
-      // Hoist edge (bx = 0) stays glued along the flagpole axis; trailing edge waves freely
-      const distFromPole = Math.abs(bx);
-      const waveFactor = Math.min(1, distFromPole / clothWidth);
-      const waveZ =
-        Math.sin(elapsed * 5.6 - distFromPole * 1.15 + by * 0.45) * 0.52 * waveFactor +
-        Math.cos(elapsed * 3.8 + by * 0.7) * 0.14 * waveFactor;
-      const flutterY = Math.sin(elapsed * 4.2 - distFromPole * 0.8) * 0.14 * waveFactor;
-      arr[i3] = bx;
-      arr[i3 + 1] = by + flutterY;
-      arr[i3 + 2] = base[i3 + 2] + waveZ;
+      const bz = base[i3 + 2];
+      // Strictly 0 along top edge sewn to the 45° pole (v = 0); waves progressively toward free bottom edge
+      const v = weights[i];
+      const w = v * Math.pow(v, 0.15);
+      const waveX =
+        (Math.sin(elapsed * 5.4 - bz * 0.95 + by * 0.45) * 0.52 +
+          Math.cos(elapsed * 3.7 + bz * 0.65) * 0.16) *
+        w;
+      const swayZ = Math.sin(elapsed * 3.2 - v * 2.2 + bz * 0.4) * 0.16 * w;
+      const swayY = Math.cos(elapsed * 4.1 - bz * 0.7) * 0.08 * w;
+
+      arr[i3] = waveX;
+      arr[i3 + 1] = by + swayY;
+      arr[i3 + 2] = bz + swayZ;
     }
     pos.needsUpdate = true;
     this.flagClothGeo.computeVertexNormals();
@@ -592,7 +645,10 @@ export class TrackMesh {
         ctx.fillRect(x, y, size, size);
       }
     }
-    return new THREE.CanvasTexture(canvas);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
   }
 
   public setPalette(paletteIndex: number): void {
