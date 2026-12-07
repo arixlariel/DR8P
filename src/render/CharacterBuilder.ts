@@ -10,6 +10,15 @@ import {
   type VisorKind,
 } from '../core/customization';
 
+export interface PupilTarget {
+  mesh: THREE.Object3D;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  maxX: number;
+  maxY: number;
+}
+
 export interface BuiltCharacter {
   root: THREE.Group;
   bodyGroup: THREE.Group;
@@ -21,6 +30,7 @@ export interface BuiltCharacter {
   flameGroup: THREE.Group;
   thrusterGroup: THREE.Group;
   blinkTargets: THREE.Object3D[];
+  pupilTargets: PupilTarget[];
   accentSpinners: THREE.Object3D[];
 }
 
@@ -232,7 +242,7 @@ function createPupilTexture(
   glowHex?: number,
   variant: PupilVariant = 'normal'
 ): THREE.CanvasTexture {
-  const key = `${pupilHex.toString(16)}_${glowHex ? glowHex.toString(16) : 'none'}_${variant}`;
+  const key = `disc_v2_${pupilHex.toString(16)}_${glowHex ? glowHex.toString(16) : 'none'}_${variant}`;
   const cached = pupilTextureCache.get(key);
   if (cached) return cached;
 
@@ -242,18 +252,9 @@ function createPupilTexture(
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  // Base dark glossy pupil
+  // Planar CircleGeometry UV maps full [0..256] disc cleanly with ZERO spherical distortion!
   ctx.fillStyle = hexToCss(pupilHex);
   ctx.fillRect(0, 0, size, size);
-
-  if (glowHex) {
-    const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 76);
-    grad.addColorStop(0, hexToCss(pupilHex));
-    grad.addColorStop(0.58, hexToCss(pupilHex));
-    grad.addColorStop(1, hexToCss(glowHex));
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
 
   const drawFourPointStar = (cx: number, cy: number, outerR: number, innerR: number, color: string) => {
     ctx.fillStyle = color;
@@ -271,54 +272,88 @@ function createPupilTexture(
   };
 
   if (variant === 'starry') {
-    // Lima: double-starry kawaii catchlights flush on pupil!
-    drawFourPointStar(108, 102, 26, 9, '#ffffff');
-    drawFourPointStar(150, 148, 14, 5, '#fef08a');
+    // Lima: double-starry kawaii catchlights flush on flat pupil disc
+    drawFourPointStar(92, 86, 36, 12, '#ffffff');
+    drawFourPointStar(166, 166, 20, 7, '#fef08a');
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(146, 98, 7.5, 0, Math.PI * 2);
+    ctx.arc(166, 86, 11, 0, Math.PI * 2);
     ctx.fill();
   } else if (variant === 'diamond') {
-    // Flúor: glowing neon-magenta cyber diamond/vertical slit flush on pupil!
+    // Flúor: crisp neon-magenta outer iris ring + electric-cyan inner accent + cyber diamond core
+    ctx.strokeStyle = '#ff00aa';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.arc(128, 128, 108, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#00f5ff';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(128, 128, 86, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = '#ff00aa';
     ctx.beginPath();
-    ctx.moveTo(128, 76);
+    ctx.moveTo(128, 66);
     ctx.lineTo(156, 128);
-    ctx.lineTo(128, 180);
+    ctx.lineTo(128, 190);
     ctx.lineTo(100, 128);
     ctx.closePath();
     ctx.fill();
+
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(128, 94);
-    ctx.lineTo(140, 128);
-    ctx.lineTo(128, 162);
-    ctx.lineTo(116, 128);
-    ctx.closePath();
+    ctx.arc(98, 92, 18, 0, Math.PI * 2);
     ctx.fill();
   } else if (variant === 'spark') {
-    // Eléctrico: crisp electric-cyan spark star flush on pupil!
-    drawFourPointStar(128, 128, 42, 10, '#00f0ff');
-    drawFourPointStar(116, 114, 22, 6, '#ffffff');
-  } else if (variant === 'toxic') {
-    // Tóxico: glowing lime-green radioactive ring + vertical slit flush on pupil!
-    ctx.strokeStyle = '#39ff14';
-    ctx.lineWidth = 10;
+    // Eléctrico: sharp vivid electric-cyan neon iris ring + bright 4-point spark glint flush on pupil!
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 28;
     ctx.beginPath();
-    ctx.arc(128, 128, 42, 0, Math.PI * 2);
+    ctx.arc(128, 128, 106, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(128, 128, 88, 0, Math.PI * 2);
+    ctx.stroke();
+
+    drawFourPointStar(108, 104, 34, 9, '#ffffff');
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath();
+    ctx.arc(160, 158, 13, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant === 'toxic') {
+    // Tóxico: sharp vivid radioactive lime-green neon iris ring + crisp catchlight flush on pupil!
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 28;
+    ctx.beginPath();
+    ctx.arc(128, 128, 106, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#c8ff9e';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(128, 128, 86, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(110, 104, 15, 17, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(96, 92, 22, 24, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(160, 158, 11, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Standard glossy twin catchlights flush on pupil
+    // Crisp flat PEAK white specular catchlights flush on dark pupil disc
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(110, 102, 18, 20, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(92, 88, 28, 30, -0.25, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(146, 150, 9.5, 0, Math.PI * 2);
+    ctx.arc(164, 162, 14, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1284,16 +1319,18 @@ function buildClassicEyes(
   pattern: SkinPattern,
   baseColor: number,
   personality: StylePersonality,
-  blinkTargets: THREE.Object3D[]
+  blinkTargets: THREE.Object3D[],
+  pupilTargets: PupilTarget[]
 ): void {
   const s = personality.eyeScale;
   const glowColor = personality.eyeGlowColor;
 
+  // Clean white sclera (subtle tint on fluorescent styles while keeping crisp dark rim & neon iris ring legible!)
   const scleraMat = glowColor
     ? makeToonMat({
         color: 0xffffff,
         emissive: glowColor,
-        emissiveIntensity: 0.78,
+        emissiveIntensity: 0.16,
       })
     : makeToonMat({ color: 0xffffff });
 
@@ -1308,22 +1345,27 @@ function buildClassicEyes(
             ? 'toxic'
             : 'normal';
 
-  const pupilTex = createPupilTexture(glowColor ? 0x0b1020 : 0x121526, glowColor, pupilVariant);
-  const pupilMat = new THREE.MeshBasicMaterial({ map: pupilTex });
+  const pupilBaseHex = glowColor ? 0x0b1020 : 0x141728;
+  const pupilTex = createPupilTexture(pupilBaseHex, glowColor, pupilVariant);
+  const pupilFaceMat = new THREE.MeshBasicMaterial({ map: pupilTex });
+  const pupilEdgeMat = new THREE.MeshBasicMaterial({ color: pupilBaseHex });
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x161829 });
   const lidMat = makeToonMat({ color: baseColor });
 
-  // Bigger, wider-spaced PEAK expressive eyes (ONLY 2 physical 3D levels: sclera + pupil, with glints flush on pupil!)
-  const scleraGeo = new THREE.SphereGeometry(0.076 * s, 18, 14);
-  const pupilGeo = new THREE.SphereGeometry(0.052 * s, 16, 14);
+  // Low-profile gently curved sclera lens hugging the face curvature + crisp dark ink border + ~28% smaller flat-front pupil disc!
+  const scleraRadius = 0.078 * s;
+  const pupilRadius = 0.037 * s; // ~29% smaller relative to sclera for expressive white margin!
+  const scleraGeo = new THREE.SphereGeometry(scleraRadius, 22, 16);
+  const pupilEdgeGeo = new THREE.CylinderGeometry(pupilRadius, pupilRadius * 1.03, 0.007, 22);
+  const pupilFaceGeo = new THREE.CircleGeometry(pupilRadius, 24);
 
   for (const side of [-1, 1]) {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(side * 0.145, 0.03, 0.352);
-    eyeGroup.rotation.y = side * 0.28;
+    // Tangent to head curvature (r=0.386) so low-profile lens hugs the face cleanly
+    eyeGroup.position.set(side * 0.145, 0.03, 0.354);
+    eyeGroup.rotation.y = side * 0.37;
 
-    // Per-style eye shape, pupil ratio, tilt, lashes, or half-lid
-    let sx = 0.94;
+    let sx = 0.96;
     let sy = 1.12;
     let pupilScale = 1.0;
     let tiltZ = 0;
@@ -1333,60 +1375,61 @@ function buildClassicEyes(
       sx = 1.02;
       sy = 1.06;
       const lash1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.034, 4, 6), inkMat);
-      lash1.position.set(side * 0.074, 0.042, 0.012);
+      lash1.position.set(side * 0.082, 0.044, 0.008);
       lash1.rotation.z = -side * 0.85;
       const lash2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.026, 4, 6), inkMat);
-      lash2.position.set(side * 0.08, 0.012, 0.01);
+      lash2.position.set(side * 0.088, 0.012, 0.006);
       lash2.rotation.z = -side * 1.18;
       eyeGroup.add(lash1, lash2);
     } else if (pattern === 'vitiligo') {
       // Vitíligo: tall wide surprised oval eyes with smaller excited pupils
-      sx = 0.94;
+      sx = 0.96;
       sy = 1.24;
-      pupilScale = 0.78;
+      pupilScale = 0.82;
     } else if (pattern === 'polka') {
-      // Menta: cheerful cheeky eyes (right eye slightly tilted joyful squint/wink charm!)
+      // Menta: cheerful cheeky eyes (right eye tilted joyful squint/wink charm!)
       if (side === 1) {
         sx = 1.04;
-        sy = 0.76;
+        sy = 0.74;
         tiltZ = 0.16;
+        pupilScale = 0.92;
       } else {
         sx = 0.98;
         sy = 1.12;
       }
     } else if (pattern === 'stripes') {
-      // Abejita: confident half-lidded almond eyes with subtle upper eyelid hood
+      // Abejita: confident half-lidded almond eyes with sculpted upper eyelid hood
       sx = 1.08;
-      sy = 0.94;
+      sy = 0.96;
       const lid = new THREE.Mesh(
-        new THREE.SphereGeometry(0.082 * s, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+        new THREE.SphereGeometry(scleraRadius * 1.09, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
         lidMat
       );
-      lid.scale.set(1.08, 0.94, 0.56);
-      lid.position.set(0, 0.012, 0.004);
+      lid.scale.set(1.08, 0.96, 0.28);
+      lid.position.set(0, 0.012, 0.008);
       lid.rotation.z = -side * 0.1;
-      const lashLine = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.125, 4, 8), inkMat);
+      const lashLine = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.135, 4, 8), inkMat);
       lashLine.rotation.z = Math.PI / 2 - side * 0.1;
-      lashLine.position.set(0, 0.036, 0.038);
+      lashLine.position.set(0, 0.034, 0.026);
       eyeGroup.add(lid, lashLine);
     } else if (pattern === 'spots') {
       // Pitufo: classic big wide cartoon oval eyes
       sx = 1.06;
       sy = 1.18;
     } else if (pattern === 'bandana') {
-      // Bandana: sharp determined slanted eyes with crisp upper brow-liner
+      // Bandana: sharp determined slanted eyes with bold dark upper brow-liner
       sx = 1.08;
       sy = 0.84;
       tiltZ = side * 0.16;
-      const liner = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.125, 4, 8), inkMat);
+      const liner = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.132, 4, 8), inkMat);
       liner.rotation.z = Math.PI / 2;
-      liner.position.set(0, 0.058, 0.025);
+      liner.position.set(0, 0.06, 0.018);
       eyeGroup.add(liner);
     } else if (pattern === 'cheeks') {
       // Lima: extra-large bright sparkly kawaii eyes
       sx = 1.04;
       sy = 1.14;
-      pupilScale = 1.1;
+      pupilScale = 1.08;
     } else if (pattern === 'panda') {
       // Panda: soulful slightly tilted soft eyes nested in panda patches
       sx = 0.96;
@@ -1398,39 +1441,70 @@ function buildClassicEyes(
       sx = 1.08;
       sy = 0.94;
       tiltZ = side * 0.12;
+      pupilScale = 1.08;
     } else if (pattern === 'volt_bolts') {
       // Eléctrico: energetic glowing cyan spark eyes
       sx = 1.04;
       sy = 1.08;
-      pupilScale = 1.04;
+      pupilScale = 1.08;
     } else if (pattern === 'toxic_splatter') {
       // Tóxico: mischievous asymmetrical glowing lime-green eyes (left larger, right narrowed!)
       if (side === -1) {
         sx = 1.14;
         sy = 1.2;
-        pupilScale = 0.86;
+        pupilScale = 0.92;
       } else {
-        sx = 0.92;
+        sx = 0.94;
         sy = 0.84;
         tiltZ = 0.14;
-        pupilScale = 0.95;
+        pupilScale = 1.0;
       }
     }
 
     eyeGroup.rotation.z = tiltZ;
 
+    // Crisp thin dark ink border (0x161829) framing the white sclera lens with zero z-fighting
+    const inkRim = new THREE.Mesh(scleraGeo, inkMat);
+    inkRim.scale.set(sx * 1.13, sy * 1.13, 0.13);
+    inkRim.position.set(0, 0, -0.001);
+    eyeGroup.add(inkRim);
+
+    // Level 1: Low-profile gently curved white sclera lens
     const sclera = new THREE.Mesh(scleraGeo, scleraMat);
-    sclera.scale.set(sx, sy, 0.5);
+    sclera.scale.set(sx, sy, 0.18);
+    sclera.position.set(0, 0, 0.004);
     eyeGroup.add(sclera);
 
-    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.scale.set(0.92 * pupilScale, 1.06 * pupilScale, 0.46);
-    pupil.position.set(0, -0.004, 0.024 * s);
-    pupil.rotation.y = -Math.PI / 2; // aligns flush painted catchlights directly to +Z front
-    eyeGroup.add(pupil);
+    // Level 2: Clean low-profile flat-front pupil disc (with flush painted catchlights & neon iris ring!)
+    const pupilGroup = new THREE.Group();
+    const baseZ = 0.019;
+    pupilGroup.position.set(0, -0.002, baseZ);
+    pupilGroup.scale.set(pupilScale, pupilScale, 1);
 
+    const pupilBevel = new THREE.Mesh(pupilEdgeGeo, pupilEdgeMat);
+    pupilBevel.rotation.x = Math.PI / 2;
+    pupilGroup.add(pupilBevel);
+
+    const pupilFace = new THREE.Mesh(pupilFaceGeo, pupilFaceMat);
+    pupilFace.position.z = 0.0038;
+    pupilGroup.add(pupilFace);
+
+    eyeGroup.add(pupilGroup);
     parent.add(eyeGroup);
     blinkTargets.push(eyeGroup);
+
+    // Strictly clamped safe travel bounds inside the white sclera so pupil NEVER touches the dark ink rim!
+    const safeMargin = 0.012 * s;
+    const maxX = Math.max(0.006, scleraRadius * sx - pupilRadius * pupilScale - safeMargin);
+    const maxY = Math.max(0.005, scleraRadius * sy - pupilRadius * pupilScale - safeMargin);
+    pupilTargets.push({
+      mesh: pupilGroup,
+      baseX: 0,
+      baseY: -0.002,
+      baseZ,
+      maxX,
+      maxY,
+    });
   }
 }
 
@@ -1692,10 +1766,11 @@ function buildVisor(
   baseColor: number,
   browColor: number,
   personality: StylePersonality,
-  blinkTargets: THREE.Object3D[]
+  blinkTargets: THREE.Object3D[],
+  pupilTargets: PupilTarget[]
 ): void {
   if (visor === 'classic') {
-    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets);
+    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets, pupilTargets);
     buildEyebrows(parent, pattern, browColor);
     return;
   }
@@ -1723,33 +1798,41 @@ function buildVisor(
     eyeGroup.position.set(0, 0.032, 0.38);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.13, 22, 16), makeToonMat({ color: 0xffffff }));
-    sclera.scale.set(1, 1, 0.46);
+    sclera.scale.set(1, 1, 0.24);
     eyeGroup.add(sclera);
 
+    const cycPupilGroup = new THREE.Group();
+    cycPupilGroup.position.set(0, -0.002, 0.032);
+
     const iris = new THREE.Mesh(
-      new THREE.SphereGeometry(0.076, 18, 14),
+      new THREE.CircleGeometry(0.064, 24),
       makeToonMat({
         color: personality.eyeGlowColor ?? 0x0ea5e9,
         emissive: personality.eyeGlowColor ?? 0x000000,
         emissiveIntensity: personality.eyeGlowColor ? 0.55 : 0,
       })
     );
-    iris.scale.set(1, 1, 0.45);
-    iris.position.set(0, -0.002, 0.03);
-    eyeGroup.add(iris);
+    cycPupilGroup.add(iris);
 
     const pupilTex = createPupilTexture(0x0f172a, personality.eyeGlowColor);
     const pupil = new THREE.Mesh(
-      new THREE.SphereGeometry(0.052, 16, 12),
+      new THREE.CircleGeometry(0.044, 24),
       new THREE.MeshBasicMaterial({ map: pupilTex })
     );
-    pupil.scale.set(1, 1, 0.45);
-    pupil.position.set(0, -0.002, 0.044);
-    pupil.rotation.y = -Math.PI / 2;
-    eyeGroup.add(pupil);
+    pupil.position.set(0, 0, 0.004);
+    cycPupilGroup.add(pupil);
 
+    eyeGroup.add(cycPupilGroup);
     parent.add(eyeGroup);
     blinkTargets.push(eyeGroup);
+    pupilTargets.push({
+      mesh: cycPupilGroup,
+      baseX: 0,
+      baseY: -0.002,
+      baseZ: 0.032,
+      maxX: 0.038,
+      maxY: 0.036,
+    });
     return;
   }
 
@@ -1796,7 +1879,7 @@ function buildVisor(
   }
 
   if (visor === 'monocle') {
-    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets);
+    buildClassicEyes(parent, pattern, baseColor, personality, blinkTargets, pupilTargets);
     buildEyebrows(parent, pattern, browColor);
 
     const goldMat = makeToonMat({
@@ -2538,6 +2621,7 @@ export function buildCharacter(
   bodyGroup.add(faceRig);
 
   const blinkTargets: THREE.Object3D[] = [];
+  const pupilTargets: PupilTarget[] = [];
   const accentSpinners: THREE.Object3D[] = [];
 
   // Unique, original sculpted 3D ears for all 11 styles (in faceRig local space)
@@ -2571,7 +2655,7 @@ export function buildCharacter(
 
   // Expressive eyes + Visor / Accessory
   const browColor = pattern === 'panda' ? patternColor : darkenHex(custom.color, 0.38);
-  buildVisor(faceRig, custom.visor, pattern, custom.color, browColor, personality, blinkTargets);
+  buildVisor(faceRig, custom.visor, pattern, custom.color, browColor, personality, blinkTargets, pupilTargets);
 
   // Upgraded Hat
   buildHat(faceRig, custom.hat, accentSpinners);
@@ -2641,6 +2725,7 @@ export function buildCharacter(
     flameGroup,
     thrusterGroup,
     blinkTargets,
+    pupilTargets,
     accentSpinners,
   };
 }

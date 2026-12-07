@@ -10,18 +10,18 @@ interface StoredAudioPrefs {
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private volume = 0.7;
+  private volume = 0.5;
   private muted = false;
   private pulseTimer = 0;
 
   constructor() {
     const prefs = this.loadPrefs();
     this.volume = prefs.volume;
-    this.muted = prefs.muted;
+    this.muted = prefs.muted || this.volume <= 0;
   }
 
   public isMuted(): boolean {
-    return this.muted;
+    return this.muted || this.volume <= 0;
   }
 
   public getVolume(): number {
@@ -173,17 +173,17 @@ export class SoundEngine {
 
   private loadPrefs(): StoredAudioPrefs {
     try {
-      if (typeof localStorage === 'undefined') return { volume: 0.7, muted: false };
+      if (typeof localStorage === 'undefined') return { volume: 0.5, muted: false };
       const raw = localStorage.getItem(AUDIO_STORAGE_KEY);
-      if (!raw) return { volume: 0.7, muted: false };
+      if (!raw) return { volume: 0.5, muted: false };
       const parsed = JSON.parse(raw) as Partial<StoredAudioPrefs>;
-      const vol = typeof parsed.volume === 'number' ? Math.max(0, Math.min(1, parsed.volume)) : 0.7;
+      const vol = typeof parsed.volume === 'number' ? Math.max(0, Math.min(1, parsed.volume)) : 0.5;
       return {
         volume: vol,
-        muted: Boolean(parsed.muted),
+        muted: Boolean(parsed.muted) || vol <= 0,
       };
     } catch {
-      return { volume: 0.7, muted: false };
+      return { volume: 0.5, muted: false };
     }
   }
 

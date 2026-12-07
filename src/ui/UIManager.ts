@@ -172,15 +172,16 @@ export class UIManager {
     this.btnMenuMute.addEventListener('click', handleMuteToggle);
 
     const handleSliderInput = (slider: HTMLInputElement) => {
-      const pct = Number(slider.value);
-      const vol01 = Math.max(0, Math.min(1, pct / 100));
+      const pct = Math.round(Math.max(0, Math.min(100, Number(slider.value))));
+      const vol01 = pct / 100;
       this.callbacks.onChangeVolume(vol01);
-      this.syncAudioUI(vol01, vol01 === 0);
+      this.syncAudioUI(vol01, pct === 0);
     };
 
     for (const slider of [this.sliderMenuVolume, this.sliderHudVolume]) {
       slider.addEventListener('pointerdown', (e) => e.stopPropagation());
       slider.addEventListener('input', () => handleSliderInput(slider));
+      slider.addEventListener('change', () => handleSliderInput(slider));
     }
 
     this.btnBackMenu.addEventListener('click', () => this.callbacks.onBackToMenu());

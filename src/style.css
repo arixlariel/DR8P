@@ -271,14 +271,14 @@ body {
   min-width: 36px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  transition: color 0.18s ease, opacity 0.18s ease;
 }
 
-/* Clear greyed-out / deactivated appearance when muted (preserving slider position & %) */
+/* Instant greyed-out / deactivated appearance when muted or at 0% (no colored 0% lag) */
 .audio-pill.is-muted {
   background: rgba(16, 21, 44, 0.62);
   border-color: rgba(148, 163, 184, 0.24);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transition: none;
 }
 
 .audio-pill.is-muted .audio-mute-btn,
@@ -287,6 +287,7 @@ body {
   border-color: rgba(148, 163, 184, 0.34);
   color: rgba(203, 213, 225, 0.66);
   box-shadow: none;
+  transition: transform 0.14s ease;
 }
 
 .audio-pill.is-muted .audio-mute-btn:hover,
@@ -298,6 +299,7 @@ body {
 
 .audio-pill.is-muted .audio-pct {
   color: rgba(148, 163, 184, 0.74);
+  transition: none;
 }
 
 .audio-pill.is-muted input[type='range'] {
@@ -327,7 +329,7 @@ input[type='range'] {
 
   --attr-min: attr(min type(<number>), 0);
   --attr-max: attr(max type(<number>), 100);
-  --control-value: attr(value type(<number>), 70);
+  --control-value: attr(value type(<number>), 50);
   --slider-progress: calc(
     progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
   );

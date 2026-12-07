@@ -13,6 +13,7 @@ import {
   createBlinkState,
   updateCharacterBlink,
   type BlinkState,
+  type PupilTarget,
 } from './CharacterBuilder';
 
 export interface CustomizationThumbnails {
@@ -48,6 +49,7 @@ export class CharacterPreview {
   private armR: THREE.Group | null = null;
   private flameGroup: THREE.Group | null = null;
   private blinkTargets: THREE.Object3D[] = [];
+  private pupilTargets: PupilTarget[] = [];
   private accentSpinners: THREE.Object3D[] = [];
   private readonly blinkState: BlinkState = createBlinkState(0.42);
 
@@ -68,11 +70,13 @@ export class CharacterPreview {
   private velX = 0;
   private velY = 0;
 
-  // Subtle mouse tracking state
+  // Subtle mouse tracking state (head + pupil gaze)
   private pointerNormX = 0;
   private pointerNormY = 0;
   private lookYaw = 0;
   private lookPitch = 0;
+  private gazeX = 0;
+  private gazeY = 0;
 
   // Customization-change celebration hop state
   private hopTimer = 0;
@@ -120,6 +124,11 @@ export class CharacterPreview {
       this.targetPullY = Math.max(-0.52, Math.min(0.52, this.targetPullY - dy * 0.0065));
     });
     const endDrag = () => {
+      if (this.dragging && Math.hypot(this.pullX, this.pullY) > 0.04) {
+        // Subtle elastic snap-back impulse for a livelier playful bounce on release
+        this.velX -= this.pullX * 2.2;
+        this.velY -= this.pullY * 2.2;
+      }
       this.dragging = false;
       this.targetPullX = 0;
       this.targetPullY = 0;
@@ -189,6 +198,7 @@ export class CharacterPreview {
     this.armR = built.armR;
     this.flameGroup = built.flameGroup;
     this.blinkTargets = built.blinkTargets;
+    this.pupilTargets = built.pupilTargets;
     this.accentSpinners = built.accentSpinners;
     this.deformGroup.add(this.charRoot);
 
@@ -256,8 +266,8 @@ export class CharacterPreview {
       this.targetPullX *= holdDecay;
       this.targetPullY *= holdDecay;
     }
-    const stiffness = this.dragging ? 175 : 260;
-    const damping = this.dragging ? 18 : 12.8;
+    const stiffness = this.dragging ? 175 : 290;
+    const damping = this.dragging ? 17.5 : 8.6;
     const ax = (this.targetPullX - this.pullX) * stiffness - this.velX * damping;
     const ay = (this.targetPullY - this.pullY) * stiffness - this.velY * damping;
     this.velX += ax * clampedDt;
@@ -293,11 +303,11 @@ export class CharacterPreview {
     this.deformGroup.matrix.copy(this.deformMatrix);
     this.deformGroup.matrixWorldNeedsUpdate = true;
 
-    // Subtle mouse tracking + charming idle head tilt sway
+    // Subtle mouse tracking (head tilt + strictly-clamped pupil gaze inside the white sclera)
     const pulling = this.dragging || Math.hypot(px, py) > 0.06;
     const facingForward = !pulling && Math.cos(this.dragYaw) > 0.2;
-    const targetYaw = facingForward ? this.pointerNormX * 0.22 : 0;
-    const targetPitch = facingForward ? this.pointerNormY * 0.12 : 0;
+    const targetYaw = facingForward ? this.pointerNormX * 0.2 : 0;
+    const targetPitch = facingForward ? this.pointerNormY * 0.11 : 0;
     const lookBlend = 1 - Math.exp(-clampedDt * 8);
     this.lookYaw += (targetYaw - this.lookYaw) * lookBlend;
     this.lookPitch += (targetPitch - this.lookPitch) * lookBlend;
@@ -306,6 +316,26 @@ export class CharacterPreview {
       this.faceRig.rotation.y = this.lookYaw;
       this.faceRig.rotation.x = this.lookPitch;
       this.faceRig.rotation.z = Math.sin(elapsed * 1.9) * 0.045 - this.lookYaw * 0.14;
+    }
+
+    // Smooth pupil gaze tracking strictly clamped inside the white sclera ellipse
+    let targetGazeX = facingForward ? this.pointerNormX : 0;
+    let targetGazeY = facingForward ? -this.pointerNormY : 0;
+    const gazeLen = Math.hypot(targetGazeX, targetGazeY);
+    if (gazeLen > 1) {
+      targetGazeX /= gazeLen;
+      targetGazeY /= gazeLen;
+    }
+    const gazeBlend = 1 - Math.exp(-clampedDt * 13);
+    this.gazeX += (targetGazeX - this.gazeX) * gazeBlend;
+    this.gazeY += (targetGazeY - this.gazeY) * gazeBlend;
+
+    for (const pt of this.pupilTargets) {
+      const dx = this.gazeX * pt.maxX;
+      const dy = this.gazeY * pt.maxY;
+      // Subtle Z hug along the gently curved sclera lens
+      const dz = -(dx * dx + dy * dy) * 1.2;
+      pt.mesh.position.set(pt.baseX + dx, pt.baseY + dy, pt.baseZ + dz);
     }
 
     // Automatic blinking

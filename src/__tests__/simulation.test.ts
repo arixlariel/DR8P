@@ -332,14 +332,19 @@ describe('GameSimulation DR8P Mechanics', () => {
     });
     try {
       const sound = new SoundEngine();
+      expect(sound.getVolume()).toBe(0.5);
+      expect(sound.isMuted()).toBe(false);
+
       sound.setVolume(0.8);
       expect(sound.isMuted()).toBe(false);
       expect(sound.getVolume()).toBe(0.8);
 
       // Mute from 80% preserves 80%, unmute restores 80%
       expect(sound.toggleMute()).toBe(true);
+      expect(sound.isMuted()).toBe(true);
       expect(sound.getVolume()).toBe(0.8);
       expect(sound.toggleMute()).toBe(false);
+      expect(sound.isMuted()).toBe(false);
       expect(sound.getVolume()).toBe(0.8);
 
       // Dragging slider to 0% mutes at 0%, unmuting restores to 50%
@@ -347,6 +352,7 @@ describe('GameSimulation DR8P Mechanics', () => {
       expect(sound.isMuted()).toBe(true);
       expect(sound.getVolume()).toBe(0);
       expect(sound.toggleMute()).toBe(false);
+      expect(sound.isMuted()).toBe(false);
       expect(sound.getVolume()).toBe(0.5);
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
