@@ -1524,8 +1524,8 @@ kbd {
 
 .custom-label-row {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
 }
 
 .custom-label {
@@ -1537,9 +1537,12 @@ kbd {
 }
 
 .custom-label-sep {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: rgba(213, 224, 255, 0.45);
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(213, 224, 255, 0.55);
+  flex-shrink: 0;
 }
 
 .custom-skin-name {

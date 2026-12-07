@@ -1103,7 +1103,7 @@ function buildStyleEars(
     }
 
     case 'bandana': {
-      // Bandana: chunky notched/folded adventurer side ears + gleaming golden hoop earring + fluttering bandana knot-tails!
+      // Bandana: chunky notched/folded adventurer side ears + gleaming golden hoop earring (clean head!)
       const earGeo = new THREE.SphereGeometry(0.082, 16, 12);
       const foldGeo = new THREE.SphereGeometry(0.044, 12, 10);
       const goldMat = makeToonMat({
@@ -1111,7 +1111,6 @@ function buildStyleEars(
         emissive: 0x92400e,
         emissiveIntensity: 0.16,
       });
-      const whiteTrimMat = makeToonMat({ color: 0xfff7ed });
 
       for (const side of [-1, 1]) {
         const earG = new THREE.Group();
@@ -1140,32 +1139,6 @@ function buildStyleEars(
         }
 
         parent.add(earG);
-      }
-
-      // Twin fluttering dark-charcoal bandana knot-tails on the left side of the headband!
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), patMat);
-      knot.position.set(-0.375, 0.145, -0.09);
-      parent.add(knot);
-      addOutlineMesh(parent, new THREE.SphereGeometry(0.048, 12, 10), 1.18, 1.18, 1.18, [-0.375, 0.145, -0.09]);
-
-      const tailSpecs: Array<[number, number, number, number, number]> = [
-        [-0.455, 0.115, -0.15, 0.21, 0.85],
-        [-0.44, 0.055, -0.13, 0.175, 1.25],
-      ];
-      for (const [tx, ty, tz, len, rotZ] of tailSpecs) {
-        const tailGeo = new THREE.BoxGeometry(0.058, len, 0.018);
-        const tail = new THREE.Mesh(tailGeo, patMat);
-        tail.position.set(tx, ty, tz);
-        tail.rotation.z = rotZ;
-        tail.rotation.y = 0.42;
-        parent.add(tail);
-        addOutlineMesh(parent, tailGeo, 1.18, 1.08, 1.4, [tx, ty, tz], [0, 0.42, rotZ]);
-
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.014, 0.022), whiteTrimMat);
-        stripe.position.set(tx - 0.015, ty - 0.015, tz);
-        stripe.rotation.z = rotZ;
-        stripe.rotation.y = 0.42;
-        parent.add(stripe);
       }
       break;
     }
@@ -1314,6 +1287,254 @@ function buildStyleEars(
     }
   }
 }
+function buildStyleNose(
+  parent: THREE.Group,
+  pattern: SkinPattern,
+  noseColor: number,
+  patternColor: number,
+  accentColor: number,
+  isFluorescent: boolean
+): void {
+  const noseMat = makeToonMat({ color: noseColor });
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x161829 });
+
+  // Coral & Pitufo: kept 100% untouched!
+  if (pattern === 'freckles') {
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), noseMat);
+    nose.scale.set(1.05, 0.82, 0.9);
+    nose.position.set(0, -0.036, 0.384);
+    parent.add(nose);
+    return;
+  }
+
+  if (pattern === 'spots') {
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), noseMat);
+    nose.scale.set(1.48, 1.18, 1.34);
+    nose.position.set(0, -0.036, 0.384);
+    parent.add(nose);
+    return;
+  }
+
+  switch (pattern) {
+    case 'vitiligo': {
+      // Soft fawn/puppy rounded inverted-triangle snout with subtle pale tip & tiny philtrum line
+      const g = new THREE.Group();
+      g.position.set(0, -0.034, 0.384);
+
+      const snoutGeo = new THREE.ConeGeometry(0.046, 0.06, 12);
+      const snout = new THREE.Mesh(snoutGeo, noseMat);
+      snout.rotation.z = Math.PI;
+      snout.scale.set(1.18, 0.86, 0.72);
+      g.add(snout);
+      addOutlineMesh(g, snoutGeo, 1.32, 0.98, 0.86, [0, 0, 0], [0, 0, Math.PI]);
+
+      const paleTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.022, 10, 8),
+        makeToonMat({ color: patternColor })
+      );
+      paleTip.scale.set(1.2, 0.65, 0.55);
+      paleTip.position.set(0, 0.012, 0.022);
+      g.add(paleTip);
+
+      // Tiny vertical philtrum line
+      const philtrum = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.022, 4, 6), inkMat);
+      philtrum.position.set(0, -0.034, 0.004);
+      g.add(philtrum);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'polka': {
+      // Menta: cute little triangular cat/kitten nose (soft inverted triangle with thin dark outline)
+      const g = new THREE.Group();
+      g.position.set(0, -0.032, 0.388);
+
+      const triShape = new THREE.Shape();
+      triShape.moveTo(-0.034, 0.018);
+      triShape.quadraticCurveTo(0, 0.028, 0.034, 0.018);
+      triShape.quadraticCurveTo(0.038, 0.002, 0.0, -0.024);
+      triShape.quadraticCurveTo(-0.038, 0.002, -0.034, 0.018);
+
+      const catNoseGeo = new THREE.ExtrudeGeometry(triShape, {
+        depth: 0.016,
+        bevelEnabled: true,
+        bevelThickness: 0.009,
+        bevelSize: 0.007,
+        bevelSegments: 4,
+      });
+      catNoseGeo.center();
+
+      const catNose = new THREE.Mesh(catNoseGeo, noseMat);
+      g.add(catNose);
+      addOutlineMesh(g, catNoseGeo, 1.18, 1.18, 1.25);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'stripes': {
+      // Beer: petite upturned honey-drop snub bee nose (compact, tilted upward, warm amber-honey tone)
+      const g = new THREE.Group();
+      g.position.set(0, -0.032, 0.386);
+      g.rotation.x = -0.34;
+
+      const honeyMat = makeToonMat({ color: 0xd97706 });
+      const dropGeo = new THREE.SphereGeometry(0.038, 14, 12);
+      const drop = new THREE.Mesh(dropGeo, honeyMat);
+      drop.scale.set(0.95, 0.85, 1.18);
+      g.add(drop);
+      addOutlineMesh(g, dropGeo, 1.12, 1.02, 1.32);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'bandana': {
+      // Bandana: chiseled/angular adventurer ski-slope nose bridge with crisp outline
+      const g = new THREE.Group();
+      g.position.set(0, -0.028, 0.382);
+
+      const bridgeGeo = new THREE.ConeGeometry(0.04, 0.092, 4);
+      const bridge = new THREE.Mesh(bridgeGeo, noseMat);
+      bridge.rotation.x = Math.PI * 0.22;
+      bridge.rotation.y = Math.PI * 0.25;
+      bridge.scale.set(0.92, 1.0, 0.92);
+      g.add(bridge);
+      addOutlineMesh(g, bridgeGeo, 1.08, 1.08, 1.08, [0, 0, 0], [Math.PI * 0.22, Math.PI * 0.25, 0]);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'cheeks': {
+      // Lima: cute wide flat chibi/frog button nose with two subtle tiny dark dot nostrils
+      const g = new THREE.Group();
+      g.position.set(0, -0.034, 0.386);
+
+      const padGeo = new THREE.SphereGeometry(0.044, 16, 12);
+      const pad = new THREE.Mesh(padGeo, noseMat);
+      pad.scale.set(1.26, 0.62, 0.56);
+      g.add(pad);
+      addOutlineMesh(g, padGeo, 1.4, 0.78, 0.7);
+
+      const nostrilGeo = new THREE.SphereGeometry(0.0085, 8, 8);
+      for (const side of [-1, 1]) {
+        const nostril = new THREE.Mesh(nostrilGeo, inkMat);
+        nostril.scale.set(0.85, 1.15, 0.5);
+        nostril.position.set(side * 0.022, -0.002, 0.023);
+        g.add(nostril);
+      }
+
+      parent.add(g);
+      break;
+    }
+
+    case 'panda': {
+      // Panda: classic wide flat-topped rounded-triangle/heart black panda bear nose pointing down toward :3 mouth
+      const g = new THREE.Group();
+      g.position.set(0, -0.034, 0.386);
+
+      const pandaShape = new THREE.Shape();
+      pandaShape.moveTo(-0.048, 0.018);
+      pandaShape.quadraticCurveTo(0, 0.032, 0.048, 0.018);
+      pandaShape.quadraticCurveTo(0.056, -0.002, 0.0, -0.032);
+      pandaShape.quadraticCurveTo(-0.056, -0.002, -0.048, 0.018);
+
+      const bearNoseGeo = new THREE.ExtrudeGeometry(pandaShape, {
+        depth: 0.018,
+        bevelEnabled: true,
+        bevelThickness: 0.011,
+        bevelSize: 0.008,
+        bevelSegments: 4,
+      });
+      bearNoseGeo.center();
+
+      const bearNose = new THREE.Mesh(bearNoseGeo, makeToonMat({ color: 0x18181b }));
+      g.add(bearNose);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'neon_circuit': {
+      // Flúor: sleek small faceted neon-gem/cyber prism nose with subtle glowing cyan rim
+      const g = new THREE.Group();
+      g.position.set(0, -0.032, 0.388);
+
+      const gemGeo = new THREE.OctahedronGeometry(0.04, 0);
+      const gemMat = makeToonMat({
+        color: noseColor,
+        emissive: isFluorescent ? 0xff00aa : 0x000000,
+        emissiveIntensity: 0.35,
+      });
+      const gem = new THREE.Mesh(gemGeo, gemMat);
+      gem.scale.set(0.88, 1.18, 0.76);
+      g.add(gem);
+
+      const cyanRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.034, 0.006, 6, 4),
+        new THREE.MeshBasicMaterial({ color: 0x00f5ff })
+      );
+      cyanRim.scale.set(0.9, 1.15, 0.7);
+      cyanRim.position.z = 0.006;
+      g.add(cyanRim);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'volt_bolts': {
+      // Eléctrico: sharp pointed triangular electric-wedge nose (dark navy base with crisp glowing cyan ridge)
+      const g = new THREE.Group();
+      g.position.set(0, -0.03, 0.386);
+
+      const wedgeGeo = new THREE.ConeGeometry(0.04, 0.088, 3);
+      const wedge = new THREE.Mesh(wedgeGeo, makeToonMat({ color: 0x0f172a }));
+      wedge.rotation.x = Math.PI * 0.28;
+      wedge.scale.set(0.95, 1.0, 0.85);
+      g.add(wedge);
+      addOutlineMesh(g, wedgeGeo, 1.12, 1.08, 1.02, [0, 0, 0], [Math.PI * 0.28, 0, 0]);
+
+      const ridge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.068, 0.012),
+        new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+      );
+      ridge.position.set(0, 0.004, 0.024);
+      ridge.rotation.x = -0.32;
+      g.add(ridge);
+
+      parent.add(g);
+      break;
+    }
+
+    case 'toxic_splatter': {
+      // Tóxico: pointy mischievous upturned goblin/bat snout with two tiny dark nostril slits
+      const g = new THREE.Group();
+      g.position.set(0, -0.03, 0.386);
+
+      const snoutGeo = new THREE.ConeGeometry(0.042, 0.095, 6);
+      const snoutMat = makeToonMat({ color: accentColor });
+      const snout = new THREE.Mesh(snoutGeo, snoutMat);
+      snout.rotation.x = Math.PI * 0.38;
+      snout.scale.set(1.02, 1.0, 0.84);
+      g.add(snout);
+      addOutlineMesh(g, snoutGeo, 1.18, 1.08, 1.0, [0, 0, 0], [Math.PI * 0.38, 0, 0]);
+
+      const slitGeo = new THREE.CapsuleGeometry(0.0055, 0.014, 4, 6);
+      for (const side of [-1, 1]) {
+        const slit = new THREE.Mesh(slitGeo, inkMat);
+        slit.position.set(side * 0.02, -0.006, 0.026);
+        slit.rotation.z = side * 0.45;
+        g.add(slit);
+      }
+
+      parent.add(g);
+      break;
+    }
+  }
+}
+
 function buildClassicEyes(
   parent: THREE.Group,
   pattern: SkinPattern,
@@ -1431,11 +1652,22 @@ function buildClassicEyes(
       sy = 1.14;
       pupilScale = 1.08;
     } else if (pattern === 'panda') {
-      // Panda: soulful slightly tilted soft eyes nested in panda patches
-      sx = 0.96;
-      sy = 1.08;
-      tiltZ = -side * 0.12;
+      // Panda: cozy, relaxed rounded eyes with gentle chill upper eyelid curve nested cleanly inside the black patches!
+      sx = 1.04;
+      sy = 1.04;
+      tiltZ = 0;
       pupilScale = 1.04;
+      const pandaLidMat = makeToonMat({ color: 0x18181b });
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(scleraRadius * 1.1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.36),
+        pandaLidMat
+      );
+      lid.scale.set(1.06, 1.04, 0.26);
+      lid.position.set(0, 0.018, 0.008);
+      const lidLine = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.132, 4, 8), inkMat);
+      lidLine.rotation.z = Math.PI / 2;
+      lidLine.position.set(0, 0.044, 0.025);
+      eyeGroup.add(lid, lidLine);
     } else if (pattern === 'neon_circuit') {
       // Flúor: sleek glowing neon-magenta cyber almond eyes
       sx = 1.08;
@@ -1568,13 +1800,18 @@ function buildEyebrows(
       brow.rotation.z = Math.PI / 2 - side * 0.24;
       parent.add(brow);
     } else if (pattern === 'panda') {
-      // Panda: gentle inner-raised rounded panda brows
-      const pandaBrowMat = new THREE.MeshBasicMaterial({ color: 0x27272a });
-      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.058, 6, 10), pandaBrowMat);
-      brow.position.set(side * 0.146, 0.142, 0.338);
-      brow.rotation.y = side * 0.26;
-      brow.rotation.z = Math.PI / 2 - side * 0.28;
-      parent.add(brow);
+      // Panda: chunky, cheerful, high-contrast warm cream/ivory rounded eyebrows with thin dark outline above the black patches!
+      const creamMat = makeToonMat({ color: 0xf8fafc });
+      const browGeo = new THREE.CapsuleGeometry(0.019, 0.06, 8, 12);
+      const browG = new THREE.Group();
+      browG.position.set(side * 0.148, 0.16, 0.336);
+      browG.rotation.y = side * 0.26;
+      browG.rotation.z = Math.PI / 2 - side * 0.16;
+
+      const brow = new THREE.Mesh(browGeo, creamMat);
+      browG.add(brow);
+      addOutlineMesh(browG, browGeo, 1.24, 1.12, 1.24);
+      parent.add(browG);
     } else if (pattern === 'neon_circuit') {
       // Flúor: thin glowing neon-cyan brows
       const neonMat = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
@@ -1632,24 +1869,31 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
   }
 
   if (mouthStyle === 'tongue_out') {
-    // Menta: charming PEAK-style dark curved mouth opening + sculpted curled pink tongue with center crease & highlight!
+    // Menta: single clean semicircle (D-shape) with ZERO corner step + matte curved pink tongue with center crease (NO glossy shine dot!)
+    const r = 0.056;
+    const mouthY = -0.074;
     const cavity = new THREE.Mesh(
-      new THREE.CircleGeometry(0.056, 20, Math.PI, Math.PI),
+      new THREE.CircleGeometry(r, 24, Math.PI, Math.PI),
       new THREE.MeshBasicMaterial({ color: 0x261224, side: THREE.DoubleSide })
     );
-    cavity.position.set(0, -0.074, 0.376);
+    cavity.position.set(0, mouthY, 0.376);
     parent.add(cavity);
 
-    const upperLip = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.013, 10, 20, Math.PI * 0.92), inkMat);
-    upperLip.rotation.z = Math.PI + Math.PI * 0.04;
-    upperLip.position.set(0, -0.074, 0.375);
-    parent.add(upperLip);
+    const bottomRim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 10, 24, Math.PI), inkMat);
+    bottomRim.rotation.z = Math.PI;
+    bottomRim.position.set(0, mouthY, 0.375);
+    parent.add(bottomRim);
 
-    // Sculpted curled pink tongue sticking playfully out to the side
+    const topBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, r * 2.0, 6, 10), inkMat);
+    topBar.rotation.z = Math.PI / 2;
+    topBar.position.set(0, mouthY, 0.377);
+    parent.add(topBar);
+
+    // Sculpted matte toon pink tongue sticking playfully out from the semicircle
     const tongueGroup = new THREE.Group();
-    tongueGroup.position.set(0.024, -0.106, 0.378);
-    tongueGroup.rotation.z = 0.24;
-    tongueGroup.rotation.x = 0.32;
+    tongueGroup.position.set(0.022, -0.104, 0.378);
+    tongueGroup.rotation.z = 0.22;
+    tongueGroup.rotation.x = 0.3;
 
     const tongueGeo = new THREE.CapsuleGeometry(0.032, 0.036, 10, 14);
     const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
@@ -1664,30 +1908,53 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
     crease.position.set(0, -0.016, 0.024);
     tongueGroup.add(crease);
 
-    // Cute glossy highlight dot on tongue tip
-    const tongueShine = new THREE.Mesh(
-      new THREE.SphereGeometry(0.009, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffccd5 })
-    );
-    tongueShine.scale.set(1.1, 0.7, 0.4);
-    tongueShine.position.set(-0.012, -0.028, 0.025);
-    tongueGroup.add(tongueShine);
-
     parent.add(tongueGroup);
     return;
   }
 
   if (mouthStyle === 'tooth_smirk') {
-    // Cheeky smirk with a cute little white tooth (dientecito!)
-    const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 10, 20, Math.PI * 0.82), inkMat);
+    // Beer: cheeky smirk with a crafted beveled rounded-trapezoid ivory tooth framed in thin dark ink!
+    const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 10, 22, Math.PI * 0.82), inkMat);
     smirk.rotation.z = Math.PI + Math.PI * 0.14;
     smirk.position.set(0.008, -0.072, 0.372);
     parent.add(smirk);
 
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.016), whiteMat);
-    tooth.position.set(0.028, -0.122, 0.382);
-    tooth.rotation.z = 0.14;
-    parent.add(tooth);
+    // Subtle dark corner recess behind the tucked tooth
+    const recess = new THREE.Mesh(
+      new THREE.CircleGeometry(0.026, 14),
+      new THREE.MeshBasicMaterial({ color: 0x261224 })
+    );
+    recess.scale.set(1.2, 0.78, 1);
+    recess.position.set(0.032, -0.122, 0.376);
+    parent.add(recess);
+
+    // Sculpted rounded-trapezoid PEAK cartoon tooth
+    const toothShape = new THREE.Shape();
+    toothShape.moveTo(-0.017, 0.015);
+    toothShape.lineTo(0.017, 0.015);
+    toothShape.quadraticCurveTo(0.019, 0.0, 0.013, -0.015);
+    toothShape.quadraticCurveTo(0.0, -0.021, -0.013, -0.015);
+    toothShape.quadraticCurveTo(-0.019, 0.0, -0.017, 0.015);
+
+    const toothGeo = new THREE.ExtrudeGeometry(toothShape, {
+      depth: 0.01,
+      bevelEnabled: true,
+      bevelThickness: 0.0045,
+      bevelSize: 0.0035,
+      bevelSegments: 3,
+    });
+    toothGeo.center();
+
+    const toothMat = makeToonMat({ color: 0xfffbeb });
+    const toothGroup = new THREE.Group();
+    toothGroup.position.set(0.032, -0.128, 0.382);
+    toothGroup.rotation.z = 0.16;
+
+    const tooth = new THREE.Mesh(toothGeo, toothMat);
+    toothGroup.add(tooth);
+    addOutlineMesh(toothGroup, toothGeo, 1.22, 1.2, 1.32);
+
+    parent.add(toothGroup);
     return;
   }
 
@@ -2627,13 +2894,8 @@ export function buildCharacter(
   // Unique, original sculpted 3D ears for all 11 styles (in faceRig local space)
   buildStyleEars(faceRig, pattern, custom.color, patternColor, custom.accentColor, isFluorescent);
 
-  // Per-style sculpted nose
-  const noseMat = makeToonMat({ color: noseColor });
-  const noseGeo = new THREE.SphereGeometry(0.048, 16, 12);
-  const nose = new THREE.Mesh(noseGeo, noseMat);
-  nose.scale.set(...personality.noseScale);
-  nose.position.set(0, -0.036, 0.384);
-  faceRig.add(nose);
+  // Unique sculpted toon noses per style (Coral & Pitufo kept 100% untouched!)
+  buildStyleNose(faceRig, pattern, noseColor, patternColor, custom.accentColor, isFluorescent);
 
   // Soft rosy cheeks (subtle on normal skins, vivid on Lima)
   const cheekMat = new THREE.MeshBasicMaterial({
