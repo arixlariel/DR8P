@@ -1,7 +1,7 @@
 export type HatKind = 'none' | 'cap' | 'antenna' | 'horns' | 'halo';
 export type VisorKind = 'classic' | 'cyclops' | 'shades' | 'monocle' | 'laser';
 export type FlameKind = 'fire' | 'cyan' | 'neon' | 'gold' | 'plasma';
-export type ThrusterStyle = 'volcano' | 'hose' | 'cyber' | 'trumpet' | 'plasma_ring';
+export type ThrusterStyle = 'volcano' | 'hose' | 'cyber' | 'trumpet' | 'black_hole';
 
 export type SkinPattern =
   | 'freckles'
@@ -65,7 +65,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(circle 1.7px at 26% 36%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.5px at 34% 43%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.7px at 74% 36%, #ffe6d5 95%, transparent 100%), radial-gradient(circle 1.5px at 66% 43%, #ffe6d5 95%, transparent 100%), radial-gradient(ellipse 68% 52% at 50% 94%, #fff1e6 94%, transparent 100%), #ff4d6d',
   },
   {
-    label: 'Vitíligo',
+    label: 'Cowy',
     color: 0x00bbf9,
     accentColor: 0x90e0ef,
     cssColor: '#00bbf9',
@@ -77,7 +77,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(ellipse 52% 40% at 24% 30%, #f8fafc 94%, transparent 100%), radial-gradient(ellipse 46% 36% at 78% 74%, #f8fafc 94%, transparent 100%), #00bbf9',
   },
   {
-    label: 'Menta',
+    label: 'Mint',
     color: 0x06d6a0,
     accentColor: 0xb5fff4,
     cssColor: '#06d6a0',
@@ -101,7 +101,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'repeating-linear-gradient(180deg, #ffd166 0px, #ffd166 5.5px, #1e293b 5.5px, #1e293b 10px)',
   },
   {
-    label: 'Pitufo',
+    label: 'Mushroom',
     color: 0x9b5de5,
     accentColor: 0xd9b8ff,
     cssColor: '#9b5de5',
@@ -113,7 +113,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(ellipse 36% 26% at 28% 32%, #fef08a 92%, transparent 100%), radial-gradient(ellipse 28% 38% at 72% 40%, #fef08a 92%, transparent 100%), radial-gradient(ellipse 34% 24% at 48% 78%, #fef08a 92%, transparent 100%), #9b5de5',
   },
   {
-    label: 'Bandana',
+    label: 'Raphael',
     color: 0xff7b00,
     accentColor: 0xffc38a,
     cssColor: '#ff7b00',
@@ -125,7 +125,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'linear-gradient(180deg, #ff7b00 0%, #ff7b00 30%, #111827 30%, #111827 56%, #fff7ed 56%, #fff7ed 64%, #ff7b00 64%, #ff7b00 100%)',
   },
   {
-    label: 'Lima',
+    label: 'Fairy',
     color: 0x8ac926,
     accentColor: 0xd9f99d,
     cssColor: '#8ac926',
@@ -152,7 +152,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
 
 export const SECRET_FLUORESCENT_COLORS: ColorOption[] = [
   {
-    label: 'Flúor',
+    label: 'Fluor',
     color: 0xff00aa,
     accentColor: 0xff99e6,
     cssColor: '#ff00aa',
@@ -205,7 +205,7 @@ export const CUSTOM_HATS: Array<{ id: HatKind; label: string }> = [
 export const CUSTOM_VISORS: Array<{ id: VisorKind; label: string }> = [
   { id: 'classic', label: 'Ninguno' },
   { id: 'cyclops', label: 'Cíclope' },
-  { id: 'shades', label: 'Surfero' },
+  { id: 'shades', label: 'Ski' },
   { id: 'monocle', label: 'Monóculo' },
 ];
 
@@ -218,12 +218,12 @@ export const ALL_CUSTOM_VISORS = [...CUSTOM_VISORS, ...SECRET_VISORS];
 export const CUSTOM_FLAMES: FlameOption[] = [
   { id: 'fire', label: 'Volcán', outer: 0xff6b00, inner: 0xfff07c, thrusterStyle: 'volcano' },
   { id: 'cyan', label: 'Manguera', outer: 0x00bbf9, inner: 0xe0fbff, thrusterStyle: 'hose' },
-  { id: 'neon', label: 'Neón', outer: 0xff4d6d, inner: 0xffd6e0, thrusterStyle: 'cyber' },
+  { id: 'neon', label: 'Laser', outer: 0xff4d6d, inner: 0xffd6e0, thrusterStyle: 'cyber' },
   { id: 'gold', label: 'Trompeta', outer: 0xf59e0b, inner: 0xffffff, thrusterStyle: 'trumpet' },
 ];
 
 export const SECRET_FLAMES: FlameOption[] = [
-  { id: 'plasma', label: 'Plasma', outer: 0x9b5de5, inner: 0x00f5d4, thrusterStyle: 'plasma_ring' },
+  { id: 'plasma', label: 'Agujero Negro', outer: 0x9b5de5, inner: 0x00f5d4, thrusterStyle: 'black_hole' },
 ];
 
 export const ALL_CUSTOM_FLAMES: FlameOption[] = [...CUSTOM_FLAMES, ...SECRET_FLAMES];

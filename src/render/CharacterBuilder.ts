@@ -96,6 +96,7 @@ type MouthStyle =
   | 'surprise_o'
   | 'tongue_out'
   | 'tooth_smirk'
+  | 'mushroom_smile'
   | 'big_open'
   | 'smirk'
   | 'happy_wide'
@@ -114,6 +115,7 @@ interface StylePersonality {
   mouthStyle: MouthStyle;
   mittenColors?: [number, number];
   bootColorOverride?: number;
+  bootTrimColor?: number;
   cuffColorOverride?: number;
 }
 
@@ -156,12 +158,12 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
     cuffColorOverride: 0xffd166,
   },
   spots: {
-    // Pitufo: bigger cute round nose + joyful big open smile + white paws
+    // Mushroom: bigger cute round nose + unique joyful grin with corner dimples + white paws
     earStyle: 'large',
     noseScale: [1.48, 1.18, 1.34],
     eyeScale: 1.1,
     browStyle: 'friendly',
-    mouthStyle: 'big_open',
+    mouthStyle: 'mushroom_smile',
     mittenColors: [0xf8fafc, 0xf8fafc],
     bootColorOverride: 0xf8fafc,
   },
@@ -184,7 +186,7 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
     mouthStyle: 'happy_wide',
   },
   panda: {
-    // Panda: iconic round black bear ears + cute :3 bear mouth + black paws
+    // Panda: iconic round black bear ears + cute :3 bear mouth + black paws + caramel boot trim matching eyebrows!
     earStyle: 'bear',
     earColorOverride: 0x18181b,
     noseScale: [1.36, 0.92, 0.96],
@@ -193,6 +195,7 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
     mouthStyle: 'bear_w',
     mittenColors: [0x18181b, 0x18181b],
     bootColorOverride: 0x18181b,
+    bootTrimColor: 0xc0843d,
     cuffColorOverride: 0x3f3f46,
   },
   neon_circuit: {
@@ -234,6 +237,58 @@ const STYLE_PERSONALITIES: Record<SkinPattern, StylePersonality> = {
 
 const skinTextureCache = new Map<string, THREE.CanvasTexture>();
 const pupilTextureCache = new Map<string, THREE.CanvasTexture>();
+let sharedSkiLensTex: THREE.CanvasTexture | null = null;
+
+function getSkiLensTexture(): THREE.CanvasTexture {
+  if (sharedSkiLensTex) return sharedSkiLensTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  // Iridescent mirrored sunset-gold -> fiery orange -> electric magenta ski goggle lens
+  const grad = ctx.createLinearGradient(0, 0, 256, 128);
+  grad.addColorStop(0.0, '#ffe066');
+  grad.addColorStop(0.35, '#ff7b00');
+  grad.addColorStop(0.7, '#ff2e88');
+  grad.addColorStop(1.0, '#7c3aed');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Crisp angled mirrored ski-goggle sheen reflections
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(46, 0);
+  ctx.lineTo(84, 0);
+  ctx.lineTo(36, 128);
+  ctx.lineTo(-2, 128);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.beginPath();
+  ctx.moveTo(96, 0);
+  ctx.lineTo(114, 0);
+  ctx.lineTo(66, 128);
+  ctx.lineTo(48, 128);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.beginPath();
+  ctx.moveTo(192, 0);
+  ctx.lineTo(222, 0);
+  ctx.lineTo(174, 128);
+  ctx.lineTo(144, 128);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  sharedSkiLensTex = tex;
+  return tex;
+}
 
 type PupilVariant = 'normal' | 'starry' | 'diamond' | 'spark' | 'toxic';
 
@@ -806,13 +861,27 @@ function createBodySkinTexture(
     }
 
     case 'neon_circuit': {
-      // Flúor: rich cyber-neon chest core, armored side tech plates, belt cells & glowing cyan circuits (clean face!)
-      // Armored dark-plum side tech plates & lower cyber belt for high contrast
+      // Fluor: rich cyber-neon chest core, collarbone/shoulder tech accents, belt cells & glowing cyan circuits (NO underarm patches!)
       ctx.fillStyle = '#3b0764';
       ctx.fillRect(0, 438, w, 34);
+
+      // Relocated sleek illuminated collarbone / upper-shoulder tech chevrons
+      ctx.fillStyle = '#3b0764';
       ctx.beginPath();
-      ctx.roundRect(128, 336, 48, 86, 10);
-      ctx.roundRect(336, 336, 48, 86, 10);
+      ctx.roundRect(172, 286, 168, 28, 10);
+      ctx.fill();
+      ctx.strokeStyle = patCss;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(186, 300);
+      ctx.lineTo(222, 300);
+      ctx.moveTo(290, 300);
+      ctx.lineTo(326, 300);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(222, 300, 4.5, 0, Math.PI * 2);
+      ctx.arc(290, 300, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
       // Glowing cyan hex chest core emblem at front center (256, 376)
@@ -868,7 +937,6 @@ function createBodySkinTexture(
         [[198, 72], [230, 96], [282, 96], [314, 72]],
         [[30, 345], [118, 345], [152, 376], [214, 376]],
         [[482, 345], [394, 345], [360, 376], [298, 376]],
-        [[186, 316], [228, 332], [284, 332], [326, 316]],
         [[256, 418], [256, 444]],
       ];
       for (const pts of paths) {
@@ -1020,7 +1088,8 @@ function buildLeg(
   skinMat: THREE.Material,
   bootMat: THREE.Material,
   soleMat: THREE.Material,
-  cuffMat: THREE.Material
+  cuffMat: THREE.Material,
+  bootTrimMat?: THREE.Material
 ): THREE.Group {
   const pivot = new THREE.Group();
 
@@ -1031,8 +1100,8 @@ function buildLeg(
   pivot.add(thigh);
   addOutlineMesh(pivot, thighGeo, 1.12, 1.07, 1.12, [0, -0.075, 0]);
 
-  // Ankle cuff
-  const ankle = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.022, 10, 18), cuffMat);
+  // Ankle cuff (uses bootTrimMat when present, e.g. Panda's caramel collar!)
+  const ankle = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.024, 10, 18), bootTrimMat ?? cuffMat);
   ankle.rotation.x = Math.PI / 2;
   ankle.position.set(0, -0.145, 0);
   pivot.add(ankle);
@@ -1044,6 +1113,14 @@ function buildLeg(
   boot.position.set(0, -0.205, 0.032);
   pivot.add(boot);
   addOutlineMesh(pivot, bootGeo, 1.07, 0.88, 1.48, [0, -0.205, 0.032]);
+
+  // Optional caramel/accent welt stripe above the rubber sole (e.g. Panda matching eyebrow color!)
+  if (bootTrimMat) {
+    const welt = new THREE.Mesh(new THREE.CylinderGeometry(0.103, 0.105, 0.022, 18), bootTrimMat);
+    welt.scale.set(0.98, 1, 1.39);
+    welt.position.set(0, -0.236, 0.032);
+    pivot.add(welt);
+  }
 
   // Rugged rubber boot sole
   const soleGeo = new THREE.CylinderGeometry(0.1, 0.108, 0.048, 18);
@@ -1397,7 +1474,7 @@ function buildStyleNose(
   parent: THREE.Group,
   pattern: SkinPattern,
   noseColor: number,
-  patternColor: number,
+  _patternColor: number,
   accentColor: number,
   isFluorescent: boolean
 ): void {
@@ -1423,29 +1500,25 @@ function buildStyleNose(
 
   switch (pattern) {
     case 'vitiligo': {
-      // Soft fawn/puppy rounded inverted-triangle snout with subtle pale tip & tiny philtrum line
+      // Cowy: adorable stylized cow muzzle/snout (wide soft cream-pink pad with thin dark outline + two cute dark oval nostrils!)
       const g = new THREE.Group();
-      g.position.set(0, -0.034, 0.384);
+      g.position.set(0, -0.034, 0.386);
 
-      const snoutGeo = new THREE.ConeGeometry(0.046, 0.06, 12);
-      const snout = new THREE.Mesh(snoutGeo, noseMat);
-      snout.rotation.z = Math.PI;
-      snout.scale.set(1.18, 0.86, 0.72);
-      g.add(snout);
-      addOutlineMesh(g, snoutGeo, 1.32, 0.98, 0.86, [0, 0, 0], [0, 0, Math.PI]);
+      const muzzleGeo = new THREE.SphereGeometry(0.056, 18, 14);
+      const muzzleMat = makeToonMat({ color: 0xffd8e4 });
+      const muzzle = new THREE.Mesh(muzzleGeo, muzzleMat);
+      muzzle.scale.set(1.42, 0.84, 0.64);
+      g.add(muzzle);
+      addOutlineMesh(g, muzzleGeo, 1.54, 0.96, 0.76);
 
-      const paleTip = new THREE.Mesh(
-        new THREE.SphereGeometry(0.022, 10, 8),
-        makeToonMat({ color: patternColor })
-      );
-      paleTip.scale.set(1.2, 0.65, 0.55);
-      paleTip.position.set(0, 0.012, 0.022);
-      g.add(paleTip);
-
-      // Tiny vertical philtrum line
-      const philtrum = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.022, 4, 6), inkMat);
-      philtrum.position.set(0, -0.034, 0.004);
-      g.add(philtrum);
+      const nostrilGeo = new THREE.SphereGeometry(0.011, 10, 8);
+      for (const side of [-1, 1]) {
+        const nostril = new THREE.Mesh(nostrilGeo, inkMat);
+        nostril.scale.set(0.82, 1.25, 0.45);
+        nostril.position.set(side * 0.03, 0.002, 0.034);
+        nostril.rotation.z = -side * 0.25;
+        g.add(nostril);
+      }
 
       parent.add(g);
       break;
@@ -1564,7 +1637,7 @@ function buildStyleNose(
     }
 
     case 'neon_circuit': {
-      // Flúor: pointier, further-protruding faceted cyber-prism nose with glowing cyan rim & crystal tip
+      // Fluor: clean pointy faceted cyber-prism nose with glowing cyan base rim (NO hanging white dot!)
       const g = new THREE.Group();
       g.position.set(0, -0.03, 0.402);
 
@@ -1587,13 +1660,6 @@ function buildStyleNose(
       );
       cyanRim.position.set(0, 0.002, -0.012);
       g.add(cyanRim);
-
-      const tip = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.014, 0),
-        new THREE.MeshBasicMaterial({ color: 0x00f5ff })
-      );
-      tip.position.set(0, -0.014, 0.056);
-      g.add(tip);
 
       parent.add(g);
       break;
@@ -1878,26 +1944,22 @@ function buildEyebrows(
       arc.rotation.z = Math.PI * 0.11;
       parent.add(arc);
     } else if (pattern === 'polka') {
-      // Menta: striped & fluffy tufted cat eyebrows (alternating dark-navy & bright-mint furry tufts!)
-      const darkFur = new THREE.MeshBasicMaterial({ color: 0x0b2545 });
-      const mintFur = makeToonMat({ color: 0xb5fff4 });
+      // Mint: fluffy dark-only tufted cat eyebrows (all dark ink/navy — no light/white stripes!)
+      const darkFur = new THREE.MeshBasicMaterial({ color: 0x161829 });
       const browG = new THREE.Group();
       browG.position.set(side * 0.146, side === -1 ? 0.156 : 0.126, 0.34);
       browG.rotation.y = side * 0.26;
       browG.rotation.z = -side * (side === -1 ? 0.22 : -0.1);
 
-      const tufts: Array<[number, number, number, boolean]> = [
-        [-0.026, -0.004, 0.22, true],
-        [-0.008, 0.006, 0.06, false],
-        [0.01, 0.004, -0.08, true],
-        [0.028, -0.004, -0.24, false],
+      const tufts: Array<[number, number, number]> = [
+        [-0.026, -0.004, 0.22],
+        [-0.008, 0.006, 0.06],
+        [0.01, 0.004, -0.08],
+        [0.028, -0.004, -0.24],
       ];
-      for (const [tx, ty, rz, isDark] of tufts) {
-        const tuft = new THREE.Mesh(
-          new THREE.ConeGeometry(0.013, 0.042, 6),
-          isDark ? darkFur : mintFur
-        );
-        tuft.position.set(tx, ty, isDark ? 0.002 : -0.001);
+      for (const [tx, ty, rz] of tufts) {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.042, 6), darkFur);
+        tuft.position.set(tx, ty, 0.001);
         tuft.rotation.z = rz;
         browG.add(tuft);
       }
@@ -2039,26 +2101,42 @@ function buildMouth(parent: THREE.Group, mouthStyle: MouthStyle): void {
     topBar.position.set(0, mouthY, 0.377);
     parent.add(topBar);
 
-    // Sculpted matte toon pink tongue sticking playfully out from the semicircle
+    // Sculpted thinner, flatter matte toon pink tongue sticking playfully out from the semicircle
     const tongueGroup = new THREE.Group();
-    tongueGroup.position.set(0.022, -0.104, 0.378);
-    tongueGroup.rotation.z = 0.22;
-    tongueGroup.rotation.x = 0.3;
+    tongueGroup.position.set(0.02, -0.102, 0.376);
+    tongueGroup.rotation.z = 0.2;
+    tongueGroup.rotation.x = 0.16;
 
-    const tongueGeo = new THREE.CapsuleGeometry(0.032, 0.036, 10, 14);
+    const tongueGeo = new THREE.CapsuleGeometry(0.024, 0.032, 10, 14);
     const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-    tongueMesh.scale.set(1.04, 1.0, 0.54);
-    tongueMesh.position.set(0, -0.022, 0.008);
+    tongueMesh.scale.set(0.92, 0.96, 0.34);
+    tongueMesh.position.set(0, -0.019, 0.004);
     tongueGroup.add(tongueMesh);
-    addOutlineMesh(tongueGroup, tongueGeo, 1.2, 1.12, 0.72, [0, -0.022, 0.008]);
+    addOutlineMesh(tongueGroup, tongueGeo, 1.12, 1.1, 0.54, [0, -0.019, 0.004]);
 
     // Subtle darker-pink center tongue crease/groove
     const creaseMat = new THREE.MeshBasicMaterial({ color: 0xc9184a });
-    const crease = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.032, 4, 6), creaseMat);
-    crease.position.set(0, -0.016, 0.024);
+    const crease = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038, 0.026, 4, 6), creaseMat);
+    crease.position.set(0, -0.015, 0.014);
     tongueGroup.add(crease);
 
     parent.add(tongueGroup);
+    return;
+  }
+
+  if (mouthStyle === 'mushroom_smile') {
+    // Mushroom: unique joyful wide curved cartoon grin with cute corner dimples (distinct from Fairy's open D-mouth!)
+    const grin = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 10, 24, Math.PI * 0.84), inkMat);
+    grin.rotation.z = Math.PI + Math.PI * 0.08;
+    grin.position.set(0, -0.072, 0.373);
+    parent.add(grin);
+
+    for (const side of [-1, 1]) {
+      const dimple = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.009, 8, 12, Math.PI * 0.72), inkMat);
+      dimple.position.set(side * 0.072, -0.088, 0.368);
+      dimple.rotation.z = side === 1 ? -0.4 : Math.PI - 0.6;
+      parent.add(dimple);
+    }
     return;
   }
 
@@ -2258,42 +2336,57 @@ function buildVisor(
   }
 
   if (visor === 'shades') {
-    const frameMat = makeToonMat({ color: 0x161925 });
-    const lensMat = makeToonMat({
-      color: 0x1e293b,
-      emissive: 0x1d4ed8,
-      emissiveIntensity: 0.18,
+    // Trendy oversized wrap-around Ski Goggles ("Ski") with mirrored sunset-gold/orange lens & elastic head strap!
+    const frameMat = makeToonMat({ color: 0x181b26 });
+    const strapMat = makeToonMat({ color: 0x262b3d });
+    const trimMat = makeToonMat({ color: 0xf8fafc });
+    const skiLensMat = new THREE.MeshBasicMaterial({
+      map: getSkiLensTexture(),
+      side: THREE.DoubleSide,
     });
-    const shineMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 });
 
+    // Elastic ski strap wrapping cleanly around the sides & back of the head
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.036, 10, 36), strapMat);
+    strap.rotation.x = Math.PI / 2;
+    strap.position.set(0, 0.032, 0);
+    parent.add(strap);
+
+    // Chunky matte wrap-around goggle outer frame shell
+    const outerFrame = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.412, 0.412, 0.205, 36, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
+      frameMat
+    );
+    outerFrame.position.set(0, 0.034, 0.01);
+    parent.add(outerFrame);
+
+    // Sculpted upper & lower thick matte frame moldings
+    const moldingGeo = new THREE.CylinderGeometry(0.422, 0.422, 0.028, 32, 1, true, -Math.PI * 0.36, Math.PI * 0.72);
+    const topMold = new THREE.Mesh(moldingGeo, frameMat);
+    topMold.position.set(0, 0.132, 0.012);
+    const botMold = new THREE.Mesh(moldingGeo, frameMat);
+    botMold.position.set(0, -0.062, 0.012);
+    parent.add(topMold, botMold);
+
+    // Wide curved mirrored sunset-gold/orange ski lens
+    const lens = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.425, 0.425, 0.162, 36, 1, true, -Math.PI * 0.33, Math.PI * 0.66),
+      skiLensMat
+    );
+    lens.position.set(0, 0.035, 0.014);
+    parent.add(lens);
+
+    // Side goggle strap buckle clips
     for (const side of [-1, 1]) {
-      const lensGroup = new THREE.Group();
-      lensGroup.position.set(side * 0.152, 0.028, 0.382);
-      lensGroup.rotation.y = side * 0.2;
+      const clip = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.14, 0.075), frameMat);
+      clip.position.set(side * 0.376, 0.034, 0.14);
+      clip.rotation.y = side * 0.42;
+      parent.add(clip);
 
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.138, 0.034), frameMat);
-      lensGroup.add(frame);
-
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.184, 0.108, 0.04), lensMat);
-      lensGroup.add(lens);
-
-      const glint = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.098, 0.044), shineMat);
-      glint.position.set(-0.04, 0.0, 0.002);
-      glint.rotation.z = -0.35;
-      lensGroup.add(glint);
-
-      parent.add(lensGroup);
-
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.028, 0.36), frameMat);
-      arm.position.set(side * 0.345, 0.045, 0.18);
-      arm.rotation.y = -side * 0.18;
-      parent.add(arm);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.045, 0.024), trimMat);
+      stripe.position.set(side * 0.382, 0.034, 0.14);
+      stripe.rotation.y = side * 0.42;
+      parent.add(stripe);
     }
-
-    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.11, 10), frameMat);
-    bridge.rotation.z = Math.PI / 2;
-    bridge.position.set(0, 0.052, 0.405);
-    parent.add(bridge);
 
     buildEyebrows(parent, pattern, browColor);
     return;
@@ -2413,13 +2506,9 @@ function buildVisor(
       parent.add(pod);
       addOutlineMesh(parent, podGeo, 1.12, 1.08, 1.08, [side * 0.382, 0.032, 0.07], [0, side * 0.22, 0]);
 
-      const accentFin = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.04, 0.155), chromeMat);
-      accentFin.position.set(side * 0.418, 0.06, 0.06);
-      accentFin.rotation.y = side * 0.22;
-      parent.add(accentFin);
-
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), magentaGlow);
-      led.position.set(side * 0.418, 0.015, 0.11);
+      // Clean single glowing dot centered vertically and shifted forward closer to the visor front (NO white stripes!)
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), magentaGlow);
+      led.position.set(side * 0.41, 0.032, 0.142);
       parent.add(led);
     }
   }
@@ -2660,17 +2749,18 @@ function buildMultiLayerFlame(
     color: innerColor,
   });
 
+  // Strictly y <= 0 so scaling flameGroup around y = 0 NEVER clips upward into thruster walls!
   const outer = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 14), outerMat);
   outer.rotation.x = Math.PI;
-  outer.position.y = -length * 0.46;
+  outer.position.y = -length * 0.5;
 
   const mid = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.72, length * 0.78, 12), midMat);
   mid.rotation.x = Math.PI;
-  mid.position.y = -length * 0.36;
+  mid.position.y = -length * 0.39;
 
   const inner = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.44, length * 0.54, 10), innerMat);
   inner.rotation.x = Math.PI;
-  inner.position.y = -length * 0.24;
+  inner.position.y = -length * 0.27;
 
   g.add(outer, mid, inner);
   return g;
@@ -2690,6 +2780,7 @@ function buildThruster(
   const darkMetalMat = makeToonMat({ color: 0x262b3d });
 
   if (style === 'volcano') {
+    // Clean rocky volcano cone + boulders + glowing crater rim (NO 3 vertical lava stripes!)
     const rockMat = makeToonMat({ color: 0x4b3f42 });
     const darkRockMat = makeToonMat({ color: 0x2f272a });
     const magmaMat = new THREE.MeshBasicMaterial({ color: 0xff5400 });
@@ -2714,14 +2805,6 @@ function buildThruster(
       thrusterGroup.add(boulder);
     }
 
-    for (const side of [-1, 0, 1]) {
-      const vein = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.2, 0.024), magmaMat);
-      vein.position.set(side * 0.075, -0.01, -0.135 + Math.abs(side) * 0.03);
-      vein.rotation.z = side * 0.22;
-      vein.rotation.x = 0.28;
-      thrusterGroup.add(vein);
-    }
-
     const craterRim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.032, 10, 18), magmaMat);
     craterRim.rotation.x = Math.PI / 2;
     craterRim.position.set(0, -0.145, -0.02);
@@ -2732,16 +2815,18 @@ function buildThruster(
     craterPool.position.set(0, -0.15, -0.02);
     thrusterGroup.add(craterPool);
 
-    const lavaStream = buildMultiLayerFlame(0xff4d00, 0xfff07c, 0.125, 0.56);
-    lavaStream.position.set(0, -0.16, -0.02);
+    // Exhaust origin strictly at bottom exit lip of crater (all children at local y <= 0!)
+    flameGroup.position.set(0, -0.168, -0.02);
+
+    const lavaStream = buildMultiLayerFlame(0xff4d00, 0xfff07c, 0.118, 0.54);
     flameGroup.add(lavaStream);
 
     const blobSpecs: Array<[number, number, number, number, boolean]> = [
-      [-0.11, -0.32, -0.04, 0.044, false],
-      [0.12, -0.38, -0.06, 0.038, true],
-      [-0.06, -0.52, -0.09, 0.034, true],
-      [0.08, -0.56, 0.02, 0.03, false],
-      [0.0, -0.66, -0.04, 0.036, true],
+      [-0.11, -0.16, -0.02, 0.042, false],
+      [0.12, -0.22, -0.04, 0.038, true],
+      [-0.06, -0.36, -0.07, 0.034, true],
+      [0.08, -0.40, 0.04, 0.03, false],
+      [0.0, -0.50, -0.02, 0.036, true],
     ];
     for (const [bx, by, bz, br, hot] of blobSpecs) {
       const blob = new THREE.Mesh(
@@ -2796,6 +2881,9 @@ function buildThruster(
     nozzleTip.position.set(0.06, -0.22, -0.04);
     thrusterGroup.add(nozzleBody, nozzleTip);
 
+    // Exhaust origin strictly at bottom exit lip of brass nozzle (all children at local y <= 0!)
+    flameGroup.position.set(0.06, -0.246, -0.04);
+
     const waterOuterMat = new THREE.MeshBasicMaterial({
       color: 0x00bbf9,
       transparent: true,
@@ -2808,30 +2896,30 @@ function buildThruster(
       opacity: 0.92,
     });
 
-    const jetOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.135, 0.54, 16), waterOuterMat);
-    jetOuter.position.set(0.06, -0.50, -0.04);
-    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.065, 0.46, 12), waterCoreMat);
-    jetCore.position.set(0.06, -0.46, -0.04);
+    const jetOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.132, 0.52, 16), waterOuterMat);
+    jetOuter.position.set(0, -0.26, 0);
+    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.062, 0.44, 12), waterCoreMat);
+    jetCore.position.set(0, -0.22, 0);
     flameGroup.add(jetOuter, jetCore);
 
     const ringYs: Array<[number, number]> = [
-      [-0.31, 0.068],
-      [-0.46, 0.105],
-      [-0.62, 0.145],
+      [-0.08, 0.066],
+      [-0.22, 0.102],
+      [-0.38, 0.142],
     ];
     for (const [ry, rr] of ringYs) {
       const foamRing = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.018, 8, 20), foamMat);
       foamRing.rotation.x = Math.PI / 2;
-      foamRing.position.set(0.06, ry, -0.04);
+      foamRing.position.set(0, ry, 0);
       flameGroup.add(foamRing);
     }
 
     const drops: Array<[number, number, number, number]> = [
-      [-0.06, -0.38, -0.08, 0.028],
-      [0.18, -0.42, -0.06, 0.03],
-      [-0.04, -0.58, 0.03, 0.032],
-      [0.19, -0.60, -0.09, 0.026],
-      [0.06, -0.74, -0.04, 0.034],
+      [-0.12, -0.14, -0.04, 0.028],
+      [0.12, -0.18, -0.02, 0.03],
+      [-0.10, -0.34, 0.07, 0.032],
+      [0.13, -0.36, -0.05, 0.026],
+      [0.0, -0.50, 0.0, 0.034],
     ];
     for (const [dx, dy, dz, dr] of drops) {
       const drop = new THREE.Mesh(new THREE.SphereGeometry(dr, 10, 8), foamMat);
@@ -2840,6 +2928,7 @@ function buildThruster(
       flameGroup.add(drop);
     }
   } else if (style === 'cyber') {
+    // Laser (cyber) twin-booster
     const chassisMat = makeToonMat({ color: 0x1e1b33 });
     const neonGlow = new THREE.MeshBasicMaterial({ color: 0xff4d6d });
     const neonTrim = new THREE.MeshBasicMaterial({ color: 0xffb3c1 });
@@ -2856,6 +2945,9 @@ function buildThruster(
     bar2.position.set(0, 0.04, -0.068);
     thrusterGroup.add(bar1, bar2);
 
+    // Exhaust origin strictly at bottom exit lip of hexagonal nozzles (y = -0.218)
+    flameGroup.position.set(0, -0.218, -0.02);
+
     for (const side of [-1, 1]) {
       const bx = side * 0.135;
       const booster = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.085, 0.3, 6), chassisMat);
@@ -2870,111 +2962,146 @@ function buildThruster(
       nozzle.position.set(bx, -0.17, -0.02);
       thrusterGroup.add(nozzle);
 
-      const f = buildMultiLayerFlame(flameDef.outer, flameDef.inner, 0.092, 0.5);
-      f.position.set(bx, -0.21, -0.02);
+      const f = buildMultiLayerFlame(flameDef.outer, flameDef.inner, 0.088, 0.5);
+      f.position.set(bx, 0, 0);
       flameGroup.add(f);
     }
   } else if (style === 'trumpet') {
+    // Trompeta: bell, tubing loop, mouthpiece & 3 piston valves ALL aligned on the EXACT SAME Z-plane (z = -0.05)!
     const brassMat = makeToonMat({
       color: 0xffc933,
       emissive: 0x92400e,
       emissiveIntensity: 0.16,
     });
     const ivoryMat = makeToonMat({ color: 0xfffbeb });
+    const planeZ = -0.05;
 
     const bellGeo = getTrumpetBellGeo();
     const bell = new THREE.Mesh(bellGeo, brassMat);
-    bell.position.set(0, 0.01, -0.05);
+    bell.position.set(0, 0.01, planeZ);
     thrusterGroup.add(bell);
-    addOutlineMesh(thrusterGroup, bellGeo, 1.07, 1.03, 1.07, [0, 0.01, -0.05]);
+    addOutlineMesh(thrusterGroup, bellGeo, 1.07, 1.03, 1.07, [0, 0.01, planeZ]);
 
     const loopTube = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.024, 12, 24), brassMat);
     loopTube.scale.set(0.65, 1.35, 1);
-    loopTube.position.set(0.055, 0.14, -0.02);
+    loopTube.position.set(0.055, 0.14, planeZ);
     thrusterGroup.add(loopTube);
 
     const mouthpiece = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.016, 0.075, 14), brassMat);
-    mouthpiece.position.set(0.09, 0.30, -0.02);
+    mouthpiece.position.set(0.09, 0.30, planeZ);
     thrusterGroup.add(mouthpiece);
 
     for (let i = 0; i < 3; i++) {
       const vy = 0.08 + i * 0.062;
       const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.095, 12), brassMat);
       valve.rotation.z = Math.PI / 2;
-      valve.position.set(0.125, vy, -0.02);
+      valve.position.set(0.125, vy, planeZ);
       thrusterGroup.add(valve);
 
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), ivoryMat);
-      cap.position.set(0.175, vy, -0.02);
+      cap.position.set(0.175, vy, planeZ);
       thrusterGroup.add(cap);
     }
 
+    // Exhaust origin strictly at bottom lip of flared trumpet bell (y = -0.195, all children y <= 0!)
+    flameGroup.position.set(0, -0.195, planeZ);
+
     const blastCore = buildMultiLayerFlame(0xf59e0b, 0xffffff, 0.11, 0.36);
-    blastCore.position.set(0, -0.19, -0.05);
     flameGroup.add(blastCore);
 
     const waveSpecs: Array<[number, number, number, number]> = [
-      [-0.28, 0.15, 0.02, 0.95],
-      [-0.43, 0.215, 0.022, 0.8],
-      [-0.59, 0.285, 0.02, 0.62],
+      [-0.09, 0.15, 0.02, 0.95],
+      [-0.24, 0.215, 0.022, 0.8],
+      [-0.40, 0.285, 0.02, 0.62],
     ];
     for (const [wy, wr, tube, opacity] of waveSpecs) {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(wr, tube, 10, 28),
         new THREE.MeshBasicMaterial({
-          color: wy > -0.35 ? 0xfff3b0 : 0xffbe0b,
+          color: wy > -0.16 ? 0xfff3b0 : 0xffbe0b,
           transparent: true,
           opacity,
         })
       );
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, wy, -0.05);
+      ring.position.set(0, wy, 0);
       flameGroup.add(ring);
     }
   } else {
-    const darkVioletMat = makeToonMat({ color: 0x1e1b4b });
-    const plasmaGlowMat = makeToonMat({
-      color: 0x9b5de5,
-      emissive: 0x9b5de5,
-      emissiveIntensity: 0.95,
+    // 'black_hole' ("Agujero Negro", 5th Round 0 unlock): Pitch-black event horizon + glowing accretion disk + gravitational vortex!
+    const cradleMat = makeToonMat({ color: 0x161426 });
+    const horizonMat = new THREE.MeshBasicMaterial({ color: 0x040409 });
+    const photonRingMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+    const accretionInnerMat = new THREE.MeshBasicMaterial({
+      color: 0xff8c00,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
     });
-    const cyanCoreMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+    const accretionOuterMat = new THREE.MeshBasicMaterial({
+      color: 0x9b5de5,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+    });
 
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.09), darkVioletMat);
+    // Sleek dark obsidian containment spine mount on the back
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.085), cradleMat);
     spine.position.set(0, 0.04, 0.05);
     thrusterGroup.add(spine);
 
-    const ringGroup = new THREE.Group();
-    ringGroup.position.set(0, 0.04, -0.08);
+    const bhZ = -0.11;
+    const bhGroup = new THREE.Group();
+    bhGroup.position.set(0, 0.04, bhZ);
 
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.028, 14, 32), darkVioletMat);
-    const energyRing = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.015, 10, 32), cyanCoreMat);
-    ringGroup.add(outerRing, energyRing);
+    // Deep pitch-black event horizon sphere
+    const horizon = new THREE.Mesh(new THREE.SphereGeometry(0.135, 24, 18), horizonMat);
+    bhGroup.add(horizon);
 
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
-      const coil = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.082, 0.068), plasmaGlowMat);
-      coil.position.set(Math.cos(a) * 0.205, Math.sin(a) * 0.205, 0);
-      coil.rotation.z = a;
-      ringGroup.add(coil);
-    }
+    // Thin incandescent photon ring hugging the event horizon
+    const photonRing = new THREE.Mesh(new THREE.TorusGeometry(0.144, 0.011, 10, 32), photonRingMat);
+    bhGroup.add(photonRing);
 
-    const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 18, 14), cyanCoreMat);
-    const coreAura = new THREE.Mesh(
-      new THREE.SphereGeometry(0.102, 18, 14),
-      new THREE.MeshBasicMaterial({ color: 0x9b5de5, transparent: true, opacity: 0.45 })
+    // Tilted glowing orange-gold & violet accretion disk spinning smoothly
+    const diskGroup = new THREE.Group();
+    diskGroup.rotation.x = Math.PI * 0.34;
+    diskGroup.rotation.y = 0.24;
+
+    const innerDisk = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.024, 10, 36), accretionInnerMat);
+    innerDisk.scale.set(1, 1, 0.32);
+    const outerDisk = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.022, 10, 36), accretionOuterMat);
+    outerDisk.scale.set(1, 1, 0.24);
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.222, 0.008, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd166 })
     );
-    ringGroup.add(coreOrb, coreAura);
-    spinners.push(ringGroup);
+    diskGroup.add(innerDisk, outerDisk, haloRing);
+    spinners.push(diskGroup);
 
-    thrusterGroup.add(ringGroup);
+    bhGroup.add(diskGroup);
+    thrusterGroup.add(bhGroup);
 
-    const f = buildMultiLayerFlame(flameDef.outer, flameDef.inner, 0.14, 0.62);
-    f.position.set(0, -0.18, -0.08);
-    const thrustRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 24), cyanCoreMat);
-    thrustRing.rotation.x = Math.PI / 2;
-    thrustRing.position.set(0, -0.26, -0.08);
-    flameGroup.add(f, thrustRing);
+    // Exhaust origin strictly BELOW the event horizon (y = -0.15, all children strictly at local y <= 0!)
+    flameGroup.position.set(0, -0.15, bhZ);
+
+    const vortexPlume = buildMultiLayerFlame(0x6d28d9, 0xff9f1c, 0.13, 0.58);
+    flameGroup.add(vortexPlume);
+
+    // Swirling amber & violet gravitational vortex rings strictly below y = 0
+    const vortexRings: Array<[number, number, number]> = [
+      [-0.08, 0.115, 0xff9f1c],
+      [-0.22, 0.085, 0x9b5de5],
+      [-0.36, 0.055, 0xfff3b0],
+    ];
+    for (const [vy, vr, col] of vortexRings) {
+      const vRing = new THREE.Mesh(
+        new THREE.TorusGeometry(vr, 0.014, 8, 24),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })
+      );
+      vRing.rotation.x = Math.PI / 2;
+      vRing.position.set(0, vy, 0);
+      flameGroup.add(vRing);
+    }
   }
 
   return { thrusterGroup, flameGroup };
@@ -3106,8 +3233,9 @@ export function buildCharacter(
   bodyGroup.add(armR, armL);
 
   // 4. Real stubby volumetric legs born from hip pivots
-  const legL = buildLeg(limbSkinMat, bootMat, soleMat, cuffMat);
-  const legR = buildLeg(limbSkinMat, bootMat, soleMat, cuffMat);
+  const bootTrimMat = personality.bootTrimColor ? makeToonMat({ color: personality.bootTrimColor }) : undefined;
+  const legL = buildLeg(limbSkinMat, bootMat, soleMat, cuffMat, bootTrimMat);
+  const legR = buildLeg(limbSkinMat, bootMat, soleMat, cuffMat, bootTrimMat);
 
   if (options.mode === 'preview') {
     legL.position.set(-0.155, -0.37, 0.02);
