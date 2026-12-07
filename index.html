@@ -135,7 +135,7 @@
 
         <div class="menu-layout">
           <div class="menu-card" data-glare-card>
-          <h1 class="game-title">DR8P</h1>
+          <h1 class="game-title">DR<span class="drp-num">8</span>P</h1>
 
           <div class="records-row">
             <div class="stat-medallion stat-wins">
@@ -364,10 +364,21 @@
               <span>Distancia recorrida</span>
               <strong id="end-distance">0m</strong>
             </div>
-            <div class="stat-box">
+            <div id="end-alive-box" class="stat-box">
               <span>Jugadores restantes</span>
               <strong id="end-alive">0 / 20</strong>
             </div>
+            <button
+              id="btn-victory-fire"
+              type="button"
+              class="stat-box stat-box-fire hidden"
+              data-magnetic="4.5"
+              aria-label="Celebrar con fuego"
+              title="¡Pulsa para celebrar!"
+            >
+              <span>¡Celebrar!</span>
+              <strong class="victory-fire-emoji" data-mag-glyph aria-hidden="true">🔥</strong>
+            </button>
           </div>
 
           <div class="end-actions">

@@ -89,7 +89,7 @@ export const CUSTOM_COLORS: ColorOption[] = [
       'radial-gradient(circle 3.4px at 26% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 74% 28%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 50% 54%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 28% 80%, #0b2545 94%, transparent 100%), radial-gradient(circle 3.4px at 72% 80%, #0b2545 94%, transparent 100%), #06d6a0',
   },
   {
-    label: 'Abejita',
+    label: 'Beer',
     color: 0xffd166,
     accentColor: 0xfff3b0,
     cssColor: '#f5b700',

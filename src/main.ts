@@ -82,6 +82,28 @@ const ui = new UIManager(
         }
       }
     },
+    onSpamVictoryFire: () => {
+      sound.unlock();
+      sound.playEmotePop(true);
+      const runner =
+        sim.runners.find((r) => !r.isBot && r.name === sim.winnerName) ??
+        sim.runners.find((r) => !r.isBot && r.status !== 'eliminated') ??
+        sim.runners.find((r) => !r.isBot);
+      if (runner) {
+        runner.activeEmote = '🔥';
+        runner.activeEmoteTimer = 1.55;
+      }
+      ui.handleEvents([
+        {
+          type: 'emote',
+          runnerId: runner?.id ?? 'p1',
+          senderName: sim.winnerName ?? runner?.name ?? 'P1',
+          emoji: '🔥',
+          color: sim.winnerColor ?? runner?.color ?? 0xff4d6d,
+          isHuman: true,
+        },
+      ]);
+    },
   },
   input,
   sound.getVolume(),

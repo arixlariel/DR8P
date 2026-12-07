@@ -78,9 +78,9 @@ export class CharacterPreview {
   private gazeX = 0;
   private gazeY = 0;
 
-  // Customization-change celebration hop state
+  // Customization-change celebration hop state (crisp, subtle pop)
   private hopTimer = 0;
-  private readonly hopDuration = 0.44;
+  private readonly hopDuration = 0.36;
 
   constructor(container: HTMLElement, initialCustom: PlayerCustomization) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -224,26 +224,23 @@ export class CharacterPreview {
     let sxz = 1 - breath * 0.016;
     let hopY = 0;
 
-    // Juicy customization-change celebration hop with launch/apex/landing squash & stretch
+    // Crisp, subtle customization-change pop with gentle squash & stretch
     if (this.hopTimer > 0) {
       this.hopTimer = Math.max(0, this.hopTimer - clampedDt);
       const t = 1 - this.hopTimer / this.hopDuration;
-      hopY = Math.sin(t * Math.PI) * 0.22;
+      hopY = Math.sin(t * Math.PI) * 0.125;
 
       let hopSy = 1;
       if (t < 0.16) {
-        // Quick anticipation squash
-        hopSy = 1 - Math.sin((t / 0.16) * Math.PI) * 0.16;
+        hopSy = 1 - Math.sin((t / 0.16) * Math.PI) * 0.09;
       } else if (t < 0.72) {
-        // Joyful airborne stretch
         const u = (t - 0.16) / 0.56;
-        hopSy = 1 + Math.sin(u * Math.PI) * 0.14;
+        hopSy = 1 + Math.sin(u * Math.PI) * 0.08;
       } else {
-        // Soft landing squash & rebound
         const u = (t - 0.72) / 0.28;
-        hopSy = 1 - Math.sin(u * Math.PI) * 0.13;
+        hopSy = 1 - Math.sin(u * Math.PI) * 0.075;
       }
-      const hopSxz = 1 / Math.sqrt(Math.max(0.65, hopSy));
+      const hopSxz = 1 / Math.sqrt(Math.max(0.75, hopSy));
       sy *= hopSy;
       sxz *= hopSxz;
     }
@@ -253,7 +250,7 @@ export class CharacterPreview {
 
     // Subtle idle arm breathing sway
     if (this.armR && this.armL) {
-      const hopLift = hopY * 1.4;
+      const hopLift = hopY * 0.9;
       this.armR.rotation.z = 0.42 + breath * 0.055 + hopLift;
       this.armL.rotation.z = -0.42 - breath * 0.055 - hopLift;
     }

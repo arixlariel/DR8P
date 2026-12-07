@@ -452,49 +452,23 @@ export class TrackMesh {
     finial.position.set(0, poleLen, 0);
     angledRig.add(finial);
 
-    // Elongated waving checkered banner hanging straight down from the tip of the 45° pole
-    const clothLen = 9.4;
-    const clothWidth = 3.2;
-    const segX = 12;
-    const segY = 24;
-    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothLen, segX, segY);
-    // Shift so x=0 is at the pole tip and cloth extends toward -X (trailing behind runners)
-    clothGeo.translate(-clothWidth * 0.5, 0, 0);
-
-    // Shape the bottom edge into a natural downward-pointing banner tip
-    const posAttr = clothGeo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < posAttr.count; i++) {
-      const y = posAttr.getY(i);
-      const x = posAttr.getX(i);
-      const tFromCenter = Math.abs(x + clothWidth * 0.5) / (clothWidth * 0.5); // 0 at center, 1 at edges
-      // Taper bottom vertices downward in the center and slightly up at outer corners
-      const bottomRatio = Math.max(0, (-y - clothLen * 0.15) / (clothLen * 0.35));
-      if (bottomRatio > 0) {
-        posAttr.setY(i, y - (1 - tFromCenter) * 1.15 * bottomRatio);
-      }
-    }
+    // Checkered finish flag mounted directly on the exact same axis as the 45° flagpole
+    const clothWidth = 6.2;
+    const clothHeight = 3.4;
+    const segX = 24;
+    const segY = 12;
+    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, segX, segY);
+    // Pin hoist edge at x=0 along the pole (y from 0 down to -clothHeight), trailing along -X
+    clothGeo.translate(-clothWidth * 0.5, -clothHeight * 0.5, 0);
     clothGeo.computeVertexNormals();
 
     this.flagClothGeo = clothGeo;
     this.flagBasePositions = new Float32Array(clothGeo.attributes.position.array);
 
-    const clothPivot = new THREE.Group();
-    clothPivot.position.set(0, poleLen - 0.3, 0);
-    // Cancel the 45° pole tilt so the banner hangs straight down under gravity
-    clothPivot.rotation.x = -Math.PI * 0.25;
-    angledRig.add(clothPivot);
-
-    // Small horizontal crossbar supporting the top edge of the hanging banner
-    const barGeo = new THREE.CylinderGeometry(0.08, 0.08, clothWidth + 0.2, 8);
-    barGeo.rotateZ(Math.PI * 0.5);
-    const bar = new THREE.Mesh(barGeo, this.poleMat);
-    bar.position.set(-clothWidth * 0.5, 0, 0);
-    clothPivot.add(bar);
-
     const cloth = new THREE.Mesh(clothGeo, this.checkerMat);
-    cloth.position.set(0, -clothLen * 0.5, 0);
+    cloth.position.set(0, poleLen - 0.28, 0);
     cloth.castShadow = true;
-    clothPivot.add(cloth);
+    angledRig.add(cloth);
 
     // Position right at the outer edge (startSample.x, currentHeight, startSample.z)
     // Local +Z = outward normal (nx, nz), local +X = forward tangent (tx, tz)
@@ -508,20 +482,21 @@ export class TrackMesh {
     const arr = pos.array as Float32Array;
     const base = this.flagBasePositions;
     const count = pos.count;
-    const halfLen = 9.4 * 0.5;
+    const clothWidth = 6.2;
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
-      // Top edge (by = +halfLen) is pinned to the crossbar; bottom edge waves freely
-      const distFromTop = Math.max(0, halfLen - by);
-      const waveFactor = Math.min(1, distFromTop / 9.4);
+      // Hoist edge (bx = 0) stays glued along the flagpole axis; trailing edge waves freely
+      const distFromPole = Math.abs(bx);
+      const waveFactor = Math.min(1, distFromPole / clothWidth);
       const waveZ =
-        Math.sin(elapsed * 5.8 - distFromTop * 1.15 + bx * 0.7) * 0.52 * waveFactor +
-        Math.cos(elapsed * 3.9 + bx * 0.9) * 0.16 * waveFactor;
-      const swayX = Math.sin(elapsed * 3.1 - distFromTop * 0.6) * 0.18 * waveFactor;
-      arr[i3] = bx + swayX;
+        Math.sin(elapsed * 5.6 - distFromPole * 1.15 + by * 0.45) * 0.52 * waveFactor +
+        Math.cos(elapsed * 3.8 + by * 0.7) * 0.14 * waveFactor;
+      const flutterY = Math.sin(elapsed * 4.2 - distFromPole * 0.8) * 0.14 * waveFactor;
+      arr[i3] = bx;
+      arr[i3 + 1] = by + flutterY;
       arr[i3 + 2] = base[i3 + 2] + waveZ;
     }
     pos.needsUpdate = true;

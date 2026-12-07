@@ -25,6 +25,7 @@ export interface UICallbacks {
   onToggleMute: () => { muted: boolean; volume: number };
   onChangeVolume: (vol01: number) => void;
   onSendEmote: (emoteIndex: number) => void;
+  onSpamVictoryFire: () => void;
   onChangeCustomization: (custom: PlayerCustomization) => void;
 }
 
@@ -72,7 +73,9 @@ export class UIManager {
   private readonly endTitle = document.getElementById('end-title')!;
   private readonly endSubtitle = document.getElementById('end-subtitle')!;
   private readonly endDistance = document.getElementById('end-distance')!;
+  private readonly endAliveBox = document.getElementById('end-alive-box')!;
   private readonly endAlive = document.getElementById('end-alive')!;
+  private readonly btnVictoryFire = document.getElementById('btn-victory-fire')!;
   private readonly btnDebugRound = document.getElementById('btn-debug-round')!;
   private readonly customizePreviewHost = document.getElementById('customize-preview-host')!;
   private readonly customNameInput = document.getElementById('customize-name-input') as HTMLInputElement;
@@ -198,6 +201,15 @@ export class UIManager {
 
     this.btnContinueEndless.addEventListener('click', () => {
       this.callbacks.onContinueEndless();
+    });
+
+    this.btnVictoryFire.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.btnVictoryFire.classList.remove('is-pop');
+      void this.btnVictoryFire.offsetWidth;
+      this.btnVictoryFire.classList.add('is-pop');
+      window.setTimeout(() => this.btnVictoryFire.classList.remove('is-pop'), 180);
+      this.callbacks.onSpamVictoryFire();
     });
 
     const syncNameInputWidth = () => {
@@ -669,8 +681,7 @@ export class UIManager {
       } else if (snap.mode === 'local') {
         if (snap.winnerName) {
           this.endTitle.textContent = `¡GANA ${snap.winnerName}!`;
-          this.endSubtitle.textContent = `Último superviviente en la Ronda ${snap.mapNumber}.`;
-          this.endSubtitle.classList.remove('hidden');
+          this.endSubtitle.classList.add('hidden');
         } else {
           this.endTitle.classList.add('is-drp');
           this.endTitle.innerHTML = `DR<span class="drp-num">${snap.mapNumber}</span>P`;
@@ -688,6 +699,10 @@ export class UIManager {
 
       this.endDistance.textContent = `${Math.floor(snap.totalDistance)}m`;
       this.endAlive.textContent = `${snap.aliveCount} / ${snap.totalCount}`;
+
+      const showFireCard = won && !snap.isTie;
+      this.endAliveBox.classList.toggle('hidden', showFireCard);
+      this.btnVictoryFire.classList.toggle('hidden', !showFireCard);
 
       const showEndless =
         snap.mode === 'tournament' &&
